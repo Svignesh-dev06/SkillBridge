@@ -1,7 +1,50 @@
 import { useState } from 'react'
+import {Link} from 'react-router-dom'
+
+const WORKSPACE_GROUPS = [
+  {
+    title: 'Start learning',
+    links: [
+      {label: 'Dashboard', to: '/dashboard'},
+      {label: 'Career explorer', to: '/careers'},
+      {label: 'Course library', to: '/courses'},
+      {label: 'Project hub', to: '/projects'},
+    ],
+  },
+  {
+    title: 'Your learning',
+    links: [
+      {label: 'Progress', to: '/progress'},
+      {label: 'Bookmarks', to: '/bookmarks'},
+      {label: 'Community', to: '/community'},
+      {label: 'Notifications', to: '/notifications'},
+      {label: 'Profile', to: '/profile'},
+      {label: 'Settings', to: '/settings'},
+    ],
+  },
+  {
+    title: 'Admin preview',
+    links: [
+      {label: 'Admin overview', to: '/admin'},
+      {label: 'Users', to: '/admin/users'},
+      {label: 'Course management', to: '/admin/courses'},
+      {label: 'Path management', to: '/admin/career-paths'},
+      {label: 'Roadmap management', to: '/admin/roadmaps'},
+      {label: 'Project management', to: '/admin/projects'},
+      {label: 'Reports', to: '/admin/reports'},
+    ],
+  },
+]
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [exploreOpen, setExploreOpen] = useState(false)
+
+  const closeExploreMenu = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setExploreOpen(false)
+    }
+  }
 
   return (
     <header className="navbar">
@@ -29,14 +72,43 @@ function Navbar() {
       <div className="nav-right">
         <nav className="nav-links" aria-label="Primary Navigation">
           <a href="#home">HOME</a>
-          <a href="#courses">COURSES</a>
+          <div className="sb-home-nav-explore" onBlur={closeExploreMenu}>
+            <button
+              type="button"
+              className="sb-home-nav-trigger"
+              aria-expanded={exploreOpen}
+              aria-controls="sb-home-workspace-menu"
+              onClick={() => setExploreOpen((open) => !open)}
+            >
+              EXPLORE <span aria-hidden="true">⌄</span>
+            </button>
+            {exploreOpen && (
+              <div className="sb-home-nav-dropdown" id="sb-home-workspace-menu">
+                <a className="sb-home-section-link" href="#courses" onClick={() => setExploreOpen(false)}>
+                  Learning paths on this page
+                </a>
+                <div className="sb-home-nav-groups">
+                  {WORKSPACE_GROUPS.map((group) => (
+                    <div className="sb-home-nav-group" key={group.title}>
+                      <p>{group.title}</p>
+                      {group.links.map((link) => (
+                        <Link to={link.to} key={link.to} onClick={() => setExploreOpen(false)}>
+                          {link.label}
+                        </Link>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <a href="#about">ABOUT US</a>
           <a href="#help">HELP CENTER</a>
         </nav>
 
-        <a href="#get-started" className="btn-signin">
+        <Link to="/sign-in" className="btn-signin">
           SIGN IN
-        </a>
+        </Link>
 
         <button
           type="button"
@@ -56,9 +128,21 @@ function Navbar() {
           <a href="#courses" onClick={() => setMenuOpen(false)}>COURSES</a>
           <a href="#about" onClick={() => setMenuOpen(false)}>ABOUT US</a>
           <a href="#help" onClick={() => setMenuOpen(false)}>HELP CENTER</a>
-          <a href="#get-started" className="mobile-signin" onClick={() => setMenuOpen(false)}>
+          <div className="sb-home-mobile-pages">
+            {WORKSPACE_GROUPS.map((group) => (
+              <div className="sb-home-mobile-group" key={group.title}>
+                <p>{group.title}</p>
+                {group.links.map((link) => (
+                  <Link to={link.to} key={link.to} onClick={() => setMenuOpen(false)}>
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
+          <Link to="/sign-in" className="mobile-signin" onClick={() => setMenuOpen(false)}>
             SIGN IN
-          </a>
+          </Link>
         </div>
       )}
     </header>
