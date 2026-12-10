@@ -1,0 +1,228 @@
+const CareerPath = require('../models/CareerPath')
+const Course = require('../models/Course')
+const Roadmap = require('../models/Roadmap')
+const Project = require('../models/Project')
+const Enrollment = require('../models/Enrollment')
+const UserProgress = require('../models/UserProgress')
+const Bookmark = require('../models/Bookmark')
+const Notification = require('../models/Notification')
+const ApiError = require('../utils/ApiError')
+const asyncHandler = require('../utils/asyncHandler')
+const {sendSuccess} = require('../utils/response')
+const {getPagination, makePagination} = require('../utils/pagination')
+
+const itemModels = {
+  career: CareerPath,
+  course: Course,
+  roadmap: Roadmap,
+  project: Project,
+}
+
+async function assertPublishedItem(itemType, itemId) {
+  const Model = itemModels[itemType]
+  const item = await Model.findOne({_id: itemId, isPublished: true}).select('_id')
+  if (!item) throw new ApiError(404, 'Published item not found.')
+}
+
+const createEnrollment = asyncHandler(async (req, res) => {
+  const {itemType, item} = req.validated.body
+  await assertPublishedItem(itemType, item)
+  const enrollment = await Enrollment.create({user: req.user.id, itemType, item})
+  return sendSuccess(res, {message: 'Learning item added to your dashboard.', data: {enrollment}, statusCode: 201})
+})
+
+const listEnrollments = asyncHandler(async (req, res) => {
+  const query = req.validated.query
+  const {page, limit, skip} = getPagination(query)
+  const filter = {user: req.user.id}
+  if (query.itemType) filter.itemType = query.itemType
+  if (query.status) filter.status = query.status
+  const [enrollments, total] = await Promise.all([
+    Enrollment.find(filter).populate('item').sort({updatedAt: -1}).skip(skip).limit(limit),
+    Enrollment.countDocuments(filter),
+  ])
+  return sendSuccess(res, {
+    message: 'Learning items loaded.',
+    data: {enrollments},
+    pagination: makePagination(page, limit, total),
+  })
+})
+
+const updateEnrollment = asyncHandler(async (req, res) => {
+  const enrollment = await Enrollment.findOne({_id: req.validated.params.id, user: req.user.id})
+  if (!enrollment) throw new ApiError(404, 'Learning item not found.')
+  const {status, progressPercentage} = req.validated.body
+  if (status) enrollment.status = status
+  if (progressPercentage !== undefined) enrollment.progressPercentage = progressPercentage
+  if (enrollment.progressPercentage === 100) enrollment.status = 'completed'
+  else if (enrollment.progressPercentage > 0 && enrollment.status === 'enrolled') enrollment.status = 'in_progress'
+  if (enrollment.status === 'completed') enrollment.progressPercentage = 100
+  if (enrollment.status === 'enrolled' && enrollment.progressPercentage > 0) {
+    throw new ApiError(400, 'An enrolled item cannot have progress. Use in_progress instead.')
+  }
+  enrollment.lastAccessedAt = new Date()
+  await enrollment.save()
+  return sendSuccess(res, {message: 'Learning progress updated.', data: {enrollment}})
+})
+
+async function syncRoadmapEnrollment(userId, roadmap) {
+  const stages = roadmap.stages.filter((stage) => !stage.isOptional)
+  const requiredStages = stages.length ? stages : roadmap.stages
+  const stageIds = requiredStages.map((stage) => stage._id)
+  const completed = await UserProgress.countDocuments({
+    user: userId,
+    roadmap: roadmap._id,
+    stageId: {$in: stageIds},
+    status: 'completed',
+  })
+  const progressPercentage = requiredStages.length
+    ? Math.round((completed / requiredStages.length) * 100)
+    : 0
+  let enrollment = await Enrollment.findOne({
+    user: userId,
+    itemType: 'roadmap',
+    item: roadmap._id,
+    isActive: true,
+  })
+  if (!enrollment) {
+    enrollment = new Enrollment({user: userId, itemType: 'roadmap', item: roadmap._id})
+  }
+  enrollment.progressPercentage = progressPercentage
+  enrollment.status = progressPercentage === 100
+    ? 'completed'
+    : progressPercentage > 0 ? 'in_progress' : 'enrolled'
+  enrollment.lastAccessedAt = new Date()
+  await enrollment.save()
+  return enrollment
+}
+
+const createProgress = asyncHandler(async (req, res) => {
+  const {roadmap: roadmapId, stageId, status, notes} = req.validated.body
+  const roadmap = await Roadmap.findOne({_id: roadmapId, isPublished: true})
+  if (!roadmap) throw new ApiError(404, 'Published roadmap not found.')
+  const stage = roadmap.stages.id(stageId)
+  if (!stage) throw new ApiError(404, 'Roadmap stage not found.')
+
+  let progress = await UserProgress.findOne({user: req.user.id, roadmap: roadmapId, stageId})
+  const isNew = !progress
+  if (!progress) {
+    progress = new UserProgress({user: req.user.id, roadmap: roadmapId, stageId})
+  }
+  progress.status = status
+  if (notes !== undefined) progress.notes = notes
+  progress.stageTitle = stage.title
+  await progress.save()
+  const enrollment = await syncRoadmapEnrollment(req.user.id, roadmap)
+  return sendSuccess(res, {
+    message: 'Roadmap progress saved.',
+    data: {progress, enrollment},
+    statusCode: isNew ? 201 : 200,
+  })
+})
+
+const listProgress = asyncHandler(async (req, res) => {
+  const query = req.validated.query
+  const {page, limit, skip} = getPagination(query)
+  const filter = {user: req.user.id}
+  if (query.roadmap) filter.roadmap = query.roadmap
+  if (query.status) filter.status = query.status
+  const [progress, total] = await Promise.all([
+    UserProgress.find(filter).populate('roadmap', 'title slug').sort({updatedAt: -1}).skip(skip).limit(limit),
+    UserProgress.countDocuments(filter),
+  ])
+  return sendSuccess(res, {
+    message: 'Roadmap progress loaded.',
+    data: {progress},
+    pagination: makePagination(page, limit, total),
+  })
+})
+
+const updateProgress = asyncHandler(async (req, res) => {
+  const progress = await UserProgress.findOne({_id: req.validated.params.id, user: req.user.id})
+  if (!progress) throw new ApiError(404, 'Roadmap progress not found.')
+  progress.set(req.validated.body)
+  await progress.save()
+  const roadmap = await Roadmap.findById(progress.roadmap)
+  if (!roadmap) throw new ApiError(404, 'Roadmap not found.')
+  const enrollment = await syncRoadmapEnrollment(req.user.id, roadmap)
+  return sendSuccess(res, {message: 'Roadmap progress updated.', data: {progress, enrollment}})
+})
+
+const createBookmark = asyncHandler(async (req, res) => {
+  const {itemType, item} = req.validated.body
+  await assertPublishedItem(itemType, item)
+  const bookmark = await Bookmark.create({user: req.user.id, itemType, item})
+  return sendSuccess(res, {message: 'Bookmark added.', data: {bookmark}, statusCode: 201})
+})
+
+const listBookmarks = asyncHandler(async (req, res) => {
+  const query = req.validated.query
+  const {page, limit, skip} = getPagination(query)
+  const filter = {user: req.user.id}
+  if (query.itemType) filter.itemType = query.itemType
+  const [bookmarks, total] = await Promise.all([
+    Bookmark.find(filter).populate('item').sort({createdAt: -1}).skip(skip).limit(limit),
+    Bookmark.countDocuments(filter),
+  ])
+  return sendSuccess(res, {
+    message: 'Bookmarks loaded.',
+    data: {bookmarks},
+    pagination: makePagination(page, limit, total),
+  })
+})
+
+const deleteBookmark = asyncHandler(async (req, res) => {
+  const bookmark = await Bookmark.findOneAndDelete({_id: req.validated.params.id, user: req.user.id})
+  if (!bookmark) throw new ApiError(404, 'Bookmark not found.')
+  return sendSuccess(res, {message: 'Bookmark removed.', data: null})
+})
+
+const listNotifications = asyncHandler(async (req, res) => {
+  const {page, limit, skip} = getPagination(req.validated.query)
+  const filter = {recipient: req.user.id}
+  const [notifications, total] = await Promise.all([
+    Notification.find(filter).sort({createdAt: -1}).skip(skip).limit(limit),
+    Notification.countDocuments(filter),
+  ])
+  return sendSuccess(res, {
+    message: 'Notifications loaded.',
+    data: {notifications},
+    pagination: makePagination(page, limit, total),
+  })
+})
+
+const markNotificationRead = asyncHandler(async (req, res) => {
+  const notification = await Notification.findOneAndUpdate(
+    {_id: req.validated.params.id, recipient: req.user.id},
+    {$set: {isRead: true, readAt: new Date()}},
+    {new: true, runValidators: true},
+  )
+  if (!notification) throw new ApiError(404, 'Notification not found.')
+  return sendSuccess(res, {message: 'Notification marked as read.', data: {notification}})
+})
+
+const markAllNotificationsRead = asyncHandler(async (req, res) => {
+  const result = await Notification.updateMany(
+    {recipient: req.user.id, isRead: false},
+    {$set: {isRead: true, readAt: new Date()}},
+  )
+  return sendSuccess(res, {
+    message: 'Notifications marked as read.',
+    data: {updatedCount: result.modifiedCount},
+  })
+})
+
+module.exports = {
+  createEnrollment,
+  listEnrollments,
+  updateEnrollment,
+  createProgress,
+  listProgress,
+  updateProgress,
+  createBookmark,
+  listBookmarks,
+  deleteBookmark,
+  listNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+}

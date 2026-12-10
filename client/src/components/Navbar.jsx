@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import {Link} from 'react-router-dom'
+import {useTheme} from '../hooks/useTheme'
+import {AppIcon} from './WorkspaceLayout'
 
 const WORKSPACE_GROUPS = [
   {
@@ -15,6 +17,8 @@ const WORKSPACE_GROUPS = [
     title: 'Your learning',
     links: [
       {label: 'Progress', to: '/progress'},
+      {label: 'My roadmaps', to: '/my-roadmaps'},
+      {label: 'My courses', to: '/my-courses'},
       {label: 'Bookmarks', to: '/bookmarks'},
       {label: 'Community', to: '/community'},
       {label: 'Notifications', to: '/notifications'},
@@ -39,6 +43,7 @@ const WORKSPACE_GROUPS = [
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [exploreOpen, setExploreOpen] = useState(false)
+  const {theme, setPreference} = useTheme()
 
   const closeExploreMenu = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -48,7 +53,7 @@ function Navbar() {
 
   return (
     <header className="navbar">
-      <a href="#home" className="brand" aria-label="SkillBridge Home">
+      <Link to="/" className="brand" aria-label="SkillBridge Home">
         <span className="brand-dot" aria-hidden="true">
           <svg
             width="18"
@@ -67,11 +72,11 @@ function Navbar() {
           </svg>
         </span>
         <span className="brand-name">SKILLBRIDGE</span>
-      </a>
+      </Link>
 
       <div className="nav-right">
         <nav className="nav-links" aria-label="Primary Navigation">
-          <a href="#home">HOME</a>
+          <Link to="/#home">HOME</Link>
           <div className="sb-home-nav-explore" onBlur={closeExploreMenu}>
             <button
               type="button"
@@ -84,9 +89,9 @@ function Navbar() {
             </button>
             {exploreOpen && (
               <div className="sb-home-nav-dropdown" id="sb-home-workspace-menu">
-                <a className="sb-home-section-link" href="#courses" onClick={() => setExploreOpen(false)}>
+                <Link className="sb-home-section-link" to="/#courses" onClick={() => setExploreOpen(false)}>
                   Learning paths on this page
-                </a>
+                </Link>
                 <div className="sb-home-nav-groups">
                   {WORKSPACE_GROUPS.map((group) => (
                     <div className="sb-home-nav-group" key={group.title}>
@@ -102,9 +107,18 @@ function Navbar() {
               </div>
             )}
           </div>
-          <a href="#about">ABOUT US</a>
-          <a href="#help">HELP CENTER</a>
+          <Link to="/about">ABOUT US</Link>
+          <Link to="/help">HELP CENTER</Link>
         </nav>
+
+        <button
+          type="button"
+          className="sb-home-theme-toggle"
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+          onClick={() => setPreference(theme === 'dark' ? 'light' : 'dark')}
+        >
+          <AppIcon name={theme === 'dark' ? 'sun' : 'moon'} size={16}/>
+        </button>
 
         <Link to="/sign-in" className="btn-signin">
           SIGN IN
@@ -124,10 +138,10 @@ function Navbar() {
 
       {menuOpen && (
         <div className="mobile-menu">
-          <a href="#home" onClick={() => setMenuOpen(false)}>HOME</a>
-          <a href="#courses" onClick={() => setMenuOpen(false)}>COURSES</a>
-          <a href="#about" onClick={() => setMenuOpen(false)}>ABOUT US</a>
-          <a href="#help" onClick={() => setMenuOpen(false)}>HELP CENTER</a>
+          <Link to="/#home" onClick={() => setMenuOpen(false)}>HOME</Link>
+          <Link to="/#courses" onClick={() => setMenuOpen(false)}>COURSES</Link>
+          <Link to="/about" onClick={() => setMenuOpen(false)}>ABOUT US</Link>
+          <Link to="/help" onClick={() => setMenuOpen(false)}>HELP CENTER</Link>
           <div className="sb-home-mobile-pages">
             {WORKSPACE_GROUPS.map((group) => (
               <div className="sb-home-mobile-group" key={group.title}>
@@ -140,6 +154,10 @@ function Navbar() {
               </div>
             ))}
           </div>
+          <button type="button" className="sb-home-mobile-theme" onClick={() => setPreference(theme === 'dark' ? 'light' : 'dark')}>
+            <AppIcon name={theme === 'dark' ? 'sun' : 'moon'} size={16}/>
+            Switch to {theme === 'dark' ? 'light' : 'dark'} theme
+          </button>
           <Link to="/sign-in" className="mobile-signin" onClick={() => setMenuOpen(false)}>
             SIGN IN
           </Link>

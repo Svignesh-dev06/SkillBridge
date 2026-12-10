@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {Link, NavLink, Outlet} from 'react-router-dom'
+import {useTheme} from '../hooks/useTheme'
 
 const mainLinks = [
   {to: '/dashboard', label: 'Overview', icon: 'grid'},
@@ -10,19 +11,19 @@ const mainLinks = [
 
 const learningLinks = [
   {to: '/progress', label: 'My progress', icon: 'chart'},
+  {to: '/my-roadmaps', label: 'My roadmaps', icon: 'map'},
+  {to: '/my-courses', label: 'My courses', icon: 'book'},
   {to: '/bookmarks', label: 'Bookmarks', icon: 'bookmark'},
+]
+
+const communityLinks = [
   {to: '/community', label: 'Community', icon: 'users'},
   {to: '/notifications', label: 'Notifications', icon: 'bell'},
 ]
 
-const adminLinks = [
-  {to: '/admin', label: 'Admin overview', icon: 'grid'},
-  {to: '/admin/users', label: 'Users', icon: 'users'},
-  {to: '/admin/courses', label: 'Courses', icon: 'book'},
-  {to: '/admin/career-paths', label: 'Career paths', icon: 'compass'},
-  {to: '/admin/roadmaps', label: 'Roadmaps', icon: 'map'},
-  {to: '/admin/projects', label: 'Projects', icon: 'layers'},
-  {to: '/admin/reports', label: 'Reports', icon: 'chart'},
+const accountLinks = [
+  {to: '/profile', label: 'Profile', icon: 'users'},
+  {to: '/settings', label: 'Settings', icon: 'settings'},
 ]
 
 const iconPaths = {
@@ -41,6 +42,10 @@ const iconPaths = {
   flame: <><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-2-1-3-3-3-5-3 3-4 6-4 9a7 7 0 0 0 7 7Z"/><path d="M12 22a3 3 0 0 0 3-3c0-2-2-3-3-5-1 2-3 3-3 5a3 3 0 0 0 3 3Z"/></>,
   layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></>,
   chart: <><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-5 5"/></>,
+  activity: <><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></>,
+  message: <><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></>,
+  moon: <><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></>,
   bookmark: <><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z"/></>,
   users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
@@ -80,6 +85,7 @@ function NavigationGroup({title, links, onNavigate}) {
 
 function WorkspaceLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const {theme, setPreference} = useTheme()
 
   return (
     <div className="sb-workspace">
@@ -89,17 +95,12 @@ function WorkspaceLayout() {
           <span>SkillBridge</span>
         </Link>
         <div className="sb-sidebar-scroll">
-          <NavigationGroup title="Workspace" links={mainLinks} onNavigate={() => setMenuOpen(false)} />
-          <NavigationGroup title="Your learning" links={learningLinks} onNavigate={() => setMenuOpen(false)} />
-          <NavigationGroup title="Admin preview" links={adminLinks} onNavigate={() => setMenuOpen(false)} />
+          <NavigationGroup title="Main" links={mainLinks} onNavigate={() => setMenuOpen(false)} />
+          <NavigationGroup title="My learning" links={learningLinks} onNavigate={() => setMenuOpen(false)} />
+          <NavigationGroup title="Community" links={communityLinks} onNavigate={() => setMenuOpen(false)} />
+          <NavigationGroup title="Account" links={accountLinks} onNavigate={() => setMenuOpen(false)} />
         </div>
         <div className="sb-sidebar-bottom">
-          <Link className="sb-nav-link" to="/profile">
-            <AppIcon name="users" size={17}/><span>Profile</span>
-          </Link>
-          <Link className="sb-nav-link" to="/settings">
-            <AppIcon name="settings" size={17}/><span>Settings</span>
-          </Link>
           <div className="sb-account">
             <span className="sb-avatar sb-avatar-small">SB</span>
             <span className="sb-account-copy"><strong>Preview account</strong><small>Sample workspace</small></span>
@@ -118,6 +119,9 @@ function WorkspaceLayout() {
           </div>
           <div className="sb-topbar-actions">
             <span className="sb-preview-pill"><span/> UI preview</span>
+            <button className="sb-icon-button" type="button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={() => setPreference(theme === 'dark' ? 'light' : 'dark')}>
+              <AppIcon name={theme === 'dark' ? 'sun' : 'moon'}/>
+            </button>
             <Link className="sb-icon-button" to="/notifications" aria-label="Notifications"><AppIcon name="bell"/></Link>
             <Link className="sb-topbar-avatar" to="/profile" aria-label="Profile">SB</Link>
           </div>
@@ -129,4 +133,4 @@ function WorkspaceLayout() {
   )
 }
 
-export default WorkspaceLayout
+export {WorkspaceLayout}
