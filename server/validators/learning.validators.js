@@ -14,7 +14,13 @@ const enrollmentUpdateSchema = z.object({
 const enrollmentQuerySchema = z.object({
   ...pagination,
   itemType: z.enum(['course', 'roadmap', 'project']).optional(),
+  item: objectId.optional(),
   status: z.enum(['enrolled', 'in_progress', 'completed', 'dropped']).optional(),
+}).strict()
+
+const courseLessonParamsSchema = z.object({
+  id: objectId,
+  lessonId: objectId,
 }).strict()
 
 const progressCreateSchema = z.object({
@@ -49,6 +55,7 @@ module.exports = {
   enrollmentCreateSchema,
   enrollmentUpdateSchema,
   enrollmentQuerySchema,
+  courseLessonParamsSchema,
   progressCreateSchema,
   progressUpdateSchema,
   progressQuerySchema,

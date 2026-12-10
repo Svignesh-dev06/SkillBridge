@@ -10,6 +10,7 @@ const ApiError = require('../utils/ApiError')
 const asyncHandler = require('../utils/asyncHandler')
 const {sendSuccess} = require('../utils/response')
 const {getPagination, makePagination} = require('../utils/pagination')
+const {getCourseLessons, calculateCourseProgress, applyCourseProgress} = require('../utils/courseProgress')
 
 const itemModels = {
   career: CareerPath,
@@ -36,11 +37,17 @@ const listEnrollments = asyncHandler(async (req, res) => {
   const {page, limit, skip} = getPagination(query)
   const filter = {user: req.user.id}
   if (query.itemType) filter.itemType = query.itemType
+  if (query.item) filter.item = query.item
   if (query.status) filter.status = query.status
   const [enrollments, total] = await Promise.all([
     Enrollment.find(filter).populate('item').sort({updatedAt: -1}).skip(skip).limit(limit),
     Enrollment.countDocuments(filter),
   ])
+  for (const enrollment of enrollments) {
+    if (enrollment.itemType === 'course' && enrollment.item) {
+      applyCourseProgress(enrollment, enrollment.item)
+    }
+  }
   return sendSuccess(res, {
     message: 'Learning items loaded.',
     data: {enrollments},
@@ -52,6 +59,18 @@ const updateEnrollment = asyncHandler(async (req, res) => {
   const enrollment = await Enrollment.findOne({_id: req.validated.params.id, user: req.user.id})
   if (!enrollment) throw new ApiError(404, 'Learning item not found.')
   const {status, progressPercentage} = req.validated.body
+  if (enrollment.itemType === 'course') {
+    if (progressPercentage !== undefined || (status !== undefined && status !== 'dropped')) {
+      throw new ApiError(400, 'Course progress is calculated from completed lessons. Only an active course can be dropped.')
+    }
+    if (enrollment.status === 'completed') {
+      throw new ApiError(400, 'A completed course cannot be dropped.')
+    }
+    enrollment.status = 'dropped'
+    enrollment.lastAccessedAt = new Date()
+    await enrollment.save()
+    return sendSuccess(res, {message: 'Course enrollment dropped.', data: {enrollment}})
+  }
   if (status) enrollment.status = status
   if (progressPercentage !== undefined) enrollment.progressPercentage = progressPercentage
   if (enrollment.progressPercentage === 100) enrollment.status = 'completed'
@@ -63,6 +82,100 @@ const updateEnrollment = asyncHandler(async (req, res) => {
   enrollment.lastAccessedAt = new Date()
   await enrollment.save()
   return sendSuccess(res, {message: 'Learning progress updated.', data: {enrollment}})
+})
+
+const getCourseProgress = asyncHandler(async (req, res) => {
+  const enrollment = await Enrollment.findOne({
+    _id: req.validated.params.id,
+    user: req.user.id,
+    itemType: 'course',
+  }).populate('item')
+  if (!enrollment || !enrollment.item || !enrollment.item.isPublished) {
+    throw new ApiError(404, 'Course enrollment not found.')
+  }
+
+  const progress = applyCourseProgress(enrollment, enrollment.item)
+  return sendSuccess(res, {
+    message: 'Course progress loaded.',
+    data: {enrollment, progress},
+  })
+})
+
+const completeCourseLesson = asyncHandler(async (req, res) => {
+  const {id: enrollmentId, lessonId} = req.validated.params
+  const enrollment = await Enrollment.findOne({
+    _id: enrollmentId,
+    user: req.user.id,
+    itemType: 'course',
+  })
+  if (!enrollment) throw new ApiError(404, 'Course enrollment not found.')
+  if (enrollment.status === 'dropped') throw new ApiError(409, 'This course enrollment is no longer active.')
+
+  const course = await Course.findOne({_id: enrollment.item, isPublished: true})
+  if (!course) throw new ApiError(404, 'Published course not found.')
+  const courseLessons = getCourseLessons(course)
+  if (!courseLessons.length) throw new ApiError(400, 'This course has no trackable lessons.')
+  const lesson = courseLessons.find((item) => String(item._id) === lessonId)
+  if (!lesson) throw new ApiError(404, 'Course lesson not found.')
+
+  const now = new Date()
+  await Enrollment.updateOne(
+    {_id: enrollmentId, user: req.user.id, itemType: 'course', status: {$ne: 'dropped'}},
+    {$addToSet: {completedLessonIds: lessonId}, $set: {lastAccessedAt: now}},
+  )
+
+  const updatedEnrollment = await Enrollment.findOne({
+    _id: enrollmentId,
+    user: req.user.id,
+    itemType: 'course',
+  })
+  if (!updatedEnrollment) throw new ApiError(404, 'Course enrollment not found.')
+  if (updatedEnrollment.status === 'dropped') {
+    throw new ApiError(409, 'This course enrollment is no longer active.')
+  }
+
+  const progress = calculateCourseProgress(updatedEnrollment.completedLessonIds, course)
+  if (progress.status === 'completed') {
+    await Enrollment.updateOne(
+      {_id: enrollmentId, user: req.user.id, itemType: 'course', status: {$ne: 'dropped'}},
+      {$set: {
+        status: 'completed',
+        progressPercentage: 100,
+        completedAt: now,
+        isActive: false,
+        lastAccessedAt: now,
+      }},
+    )
+  } else {
+    await Enrollment.updateOne(
+      {
+        _id: enrollmentId,
+        user: req.user.id,
+        itemType: 'course',
+        status: {$ne: 'dropped'},
+        progressPercentage: {$lte: progress.progressPercentage},
+      },
+      {$set: {
+        status: progress.status,
+        progressPercentage: progress.progressPercentage,
+        completedAt: null,
+        isActive: true,
+        lastAccessedAt: now,
+      }},
+    )
+  }
+
+  const finalEnrollment = await Enrollment.findOne({
+    _id: enrollmentId,
+    user: req.user.id,
+    itemType: 'course',
+  })
+  if (!finalEnrollment) throw new ApiError(404, 'Course enrollment not found.')
+  applyCourseProgress(finalEnrollment, course)
+  return sendSuccess(res, {
+    message: 'Lesson completion saved.',
+    data: {enrollment: finalEnrollment, progress},
+  })
 })
 
 async function syncRoadmapEnrollment(userId, roadmap) {
@@ -216,6 +329,8 @@ module.exports = {
   createEnrollment,
   listEnrollments,
   updateEnrollment,
+  getCourseProgress,
+  completeCourseLesson,
   createProgress,
   listProgress,
   updateProgress,

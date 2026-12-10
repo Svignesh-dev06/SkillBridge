@@ -1065,3 +1065,64 @@ body {
     flex-direction: column;
   }
 }
+
+:root[data-theme='dark'] .sb-page-state,
+:root[data-theme='dark'] .sb-auth-gate .sb-panel {
+  border-color: var(--sb-theme-line);
+  background: var(--sb-theme-surface);
+  color: var(--sb-theme-ink);
+}
+
+:root[data-theme='dark'] .sb-auth-gate {
+  background: var(--sb-theme-bg);
+  color: var(--sb-theme-ink);
+}
+
+:root[data-theme='dark'] .sb-filter-control,
+:root[data-theme='dark'] .sb-result-count,
+:root[data-theme='dark'] .sb-course-verified-date,
+:root[data-theme='dark'] .sb-external-course-note,
+:root[data-theme='dark'] .sb-resource-list a span,
+:root[data-theme='dark'] .sb-learning-progress > p,
+:root[data-theme='dark'] .sb-lesson-body,
+:root[data-theme='dark'] .sb-auth-gate p:not(.sb-eyebrow) {
+  color: var(--sb-theme-copy);
+}
+
+:root[data-theme='dark'] .sb-filter-control select,
+:root[data-theme='dark'] .sb-topbar-signout {
+  border-color: var(--sb-theme-line);
+  background: var(--sb-theme-surface-muted);
+  color: var(--sb-theme-ink);
+}
+
+:root[data-theme='dark'] .sb-curriculum-module summary,
+:root[data-theme='dark'] .sb-curriculum-module li,
+:root[data-theme='dark'] .sb-lesson-outline h2,
+:root[data-theme='dark'] .sb-lesson-content h2 {
+  color: var(--sb-theme-ink);
+}
+
+:root[data-theme='dark'] .sb-curriculum-module summary small,
+:root[data-theme='dark'] .sb-curriculum-module li small,
+:root[data-theme='dark'] .sb-lesson-link {
+  color: var(--sb-theme-copy);
+}
+
+:root[data-theme='dark'] .sb-curriculum-module li,
+:root[data-theme='dark'] .sb-lesson-actions {
+  border-color: var(--sb-theme-line);
+}
+
+:root[data-theme='dark'] .sb-lesson-link:hover,
+:root[data-theme='dark'] .sb-lesson-link.is-current {
+  background: #23375b;
+  color: #dce8ff;
+}
+
+:root[data-theme='dark'] .sb-status-pill.is-available,
+:root[data-theme='dark'] .sb-status-pill.is-complete {
+  border-color: #285d4b;
+  background: #16392f;
+  color: #a7e4c9;
+}

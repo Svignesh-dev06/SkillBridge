@@ -59,6 +59,19 @@ const roadmapSchema = z.object({
   isPublished: z.boolean().default(false),
 }).strict()
 
+const courseLessonSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  content: z.string().trim().min(1).max(15000),
+  duration: z.string().trim().max(80).optional(),
+  resourceUrl: externalUrl.optional(),
+}).strict()
+
+const courseModuleSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(1000).optional(),
+  lessons: z.array(courseLessonSchema).min(1).max(30),
+}).strict()
+
 const courseBaseSchema = z.object({
   ...baseResourceFields,
   title: z.string().trim().min(3).max(180),
@@ -71,6 +84,8 @@ const courseBaseSchema = z.object({
   careerPaths: z.array(objectId).max(20).default([]),
   skills: tagList,
   technologies: tagList,
+  learningOutcomes: bulletList,
+  modules: z.array(courseModuleSchema).max(50).default([]),
   difficulty: z.enum(['beginner', 'intermediate', 'advanced']).default('beginner'),
   duration: z.string().trim().max(80).optional(),
   language: z.string().trim().max(50).default('English'),

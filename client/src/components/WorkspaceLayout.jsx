@@ -1,10 +1,13 @@
 import {useState} from 'react'
-import {Link, NavLink, Outlet} from 'react-router-dom'
+import {Link, NavLink, Outlet, useNavigate} from 'react-router-dom'
 import {useTheme} from '../hooks/useTheme'
+import {useAuth} from '../hooks/useAuth'
+import {getApiErrorMessage} from '../lib/api'
 
 const mainLinks = [
   {to: '/dashboard', label: 'Overview', icon: 'grid'},
   {to: '/careers', label: 'Explore careers', icon: 'compass'},
+  {to: '/roadmaps', label: 'Roadmap library', icon: 'map'},
   {to: '/courses', label: 'Course library', icon: 'book'},
   {to: '/projects', label: 'Project hub', icon: 'layers'},
 ]
@@ -85,7 +88,25 @@ function NavigationGroup({title, links, onNavigate}) {
 
 function WorkspaceLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const [loggingOut, setLoggingOut] = useState(false)
   const {theme, setPreference} = useTheme()
+  const {user, signOut} = useAuth()
+  const navigate = useNavigate()
+  const initials = user?.name?.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'SB'
+
+  const handleSignOut = async () => {
+    setLogoutError('')
+    setLoggingOut(true)
+    try {
+      await signOut()
+      navigate('/sign-in', {replace: true})
+    } catch (error) {
+      setLogoutError(getApiErrorMessage(error))
+    } finally {
+      setLoggingOut(false)
+    }
+  }
 
   return (
     <div className="sb-workspace">
@@ -102,8 +123,8 @@ function WorkspaceLayout() {
         </div>
         <div className="sb-sidebar-bottom">
           <div className="sb-account">
-            <span className="sb-avatar sb-avatar-small">SB</span>
-            <span className="sb-account-copy"><strong>Preview account</strong><small>Sample workspace</small></span>
+            <span className="sb-avatar sb-avatar-small">{initials}</span>
+            <span className="sb-account-copy"><strong>{user?.name || 'Guest learner'}</strong><small>{user?.email || 'Browse the catalog'}</small></span>
           </div>
         </div>
       </aside>
@@ -118,16 +139,22 @@ function WorkspaceLayout() {
             <span className="sb-topbar-title">Your learning workspace</span>
           </div>
           <div className="sb-topbar-actions">
-            <span className="sb-preview-pill"><span/> UI preview</span>
+            {user
+              ? <span className="sb-preview-pill"><span/> Student workspace</span>
+              : <Link className="sb-button sb-button-secondary sb-workspace-signin" to="/sign-in">Sign in</Link>}
             <button className="sb-icon-button" type="button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={() => setPreference(theme === 'dark' ? 'light' : 'dark')}>
               <AppIcon name={theme === 'dark' ? 'sun' : 'moon'}/>
             </button>
-            <Link className="sb-icon-button" to="/notifications" aria-label="Notifications"><AppIcon name="bell"/></Link>
-            <Link className="sb-topbar-avatar" to="/profile" aria-label="Profile">SB</Link>
+            {user && <Link className="sb-icon-button" to="/notifications" aria-label="Notifications"><AppIcon name="bell"/></Link>}
+            {user
+              ? <Link className="sb-topbar-avatar" to="/profile" aria-label={`Profile for ${user.name}`}>{initials}</Link>
+              : <Link className="sb-topbar-avatar" to="/sign-in" aria-label="Sign in">?</Link>}
+            {user && <button className="sb-topbar-signout" type="button" disabled={loggingOut} onClick={handleSignOut}>{loggingOut ? 'Signing out…' : 'Sign out'}</button>}
           </div>
         </header>
+        {logoutError && <p className="sb-workspace-error" role="alert">{logoutError}</p>}
         <main className="sb-content"><Outlet /></main>
-        <footer className="sb-footer"><span>SkillBridge · Learn. Build. Grow.</span><span>Interface preview · API not connected</span></footer>
+        <footer className="sb-footer"><span>SkillBridge · Learn. Build. Grow.</span><span>{user ? 'Your learning workspace' : 'Browse published learning resources'}</span></footer>
       </div>
     </div>
   )

@@ -10,6 +10,23 @@ function isHttpUrl(value) {
   }
 }
 
+const courseLessonSchema = new mongoose.Schema({
+  title: {type: String, required: true, trim: true, maxlength: 160},
+  content: {type: String, required: true, trim: true, maxlength: 15000},
+  duration: {type: String, trim: true, maxlength: 80},
+  resourceUrl: {type: String, trim: true, maxlength: 2048, validate: [isHttpUrl, 'Lesson resource URLs must use HTTP or HTTPS.']},
+})
+
+const courseModuleSchema = new mongoose.Schema({
+  title: {type: String, required: true, trim: true, maxlength: 120},
+  description: {type: String, trim: true, maxlength: 1000},
+  lessons: {
+    type: [courseLessonSchema],
+    required: true,
+    validate: [(lessons) => lessons.length > 0, 'A course module must contain at least one lesson.'],
+  },
+})
+
 const courseSchema = new mongoose.Schema({
   title: {type: String, required: true, trim: true, minlength: 3, maxlength: 180},
   slug: {type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 200},
@@ -21,6 +38,8 @@ const courseSchema = new mongoose.Schema({
   careerPaths: [{type: mongoose.Schema.Types.ObjectId, ref: 'CareerPath'}],
   skills: [{type: String, trim: true, maxlength: 60}],
   technologies: [{type: String, trim: true, maxlength: 60}],
+  learningOutcomes: [{type: String, trim: true, maxlength: 300}],
+  modules: {type: [courseModuleSchema], default: []},
   difficulty: {type: String, enum: ['beginner', 'intermediate', 'advanced'], default: 'beginner'},
   duration: {type: String, trim: true, maxlength: 80},
   language: {type: String, trim: true, maxlength: 50, default: 'English'},

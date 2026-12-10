@@ -1,6 +1,6 @@
 # SkillBridge API
 
-The backend is a versioned Express REST API backed by MongoDB and Mongoose. It owns authentication, role authorization, validation, published learning content, student activity, community moderation, and admin analytics. The frontend is not wired to these endpoints yet.
+The backend is a versioned Express REST API backed by MongoDB and Mongoose. It owns authentication, role authorization, validation, published learning content, student activity, community moderation, and admin analytics. The client uses this API for student authentication, the published catalog, and student course and roadmap progress.
 
 ## Run locally
 
@@ -13,7 +13,9 @@ The backend is a versioned Express REST API backed by MongoDB and Mongoose. It o
    npm run dev
    ```
 
-4. The API listens on `http://localhost:5000/api/v1`. `GET /health` reports API and database connection status.
+4. The API listens on `http://localhost:5000/api/v1`. `GET /health` is a liveness check; `GET /ready` is a readiness check that returns HTTP 503 when MongoDB is disconnected.
+
+For the client, copy `client/.env.example` to `client/.env.local`, set `VITE_API_URL` to the API base URL, then run `npm install` and `npm run dev` from `client/`. The default development URL is `http://localhost:5000/api/v1`; deployments using separate origins must configure matching `CLIENT_URL`, CORS, and cookie settings on the server.
 
 To create the initial administrator, configure `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL`, and a `SEED_ADMIN_PASSWORD` of at least 12 characters in the private `.env`, then run `npm run seed:admin`. The command will not promote or overwrite an existing account. `npm run db:indexes` safely creates declared indexes; it does not drop existing indexes.
 
@@ -41,7 +43,8 @@ All paths below are relative to `/api/v1`. Requests with bodies use JSON. Mutati
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| GET | `/health` | Public | API and MongoDB status |
+| GET | `/health` | Public | Liveness check; remains available when MongoDB is disconnected |
+| GET | `/ready` | Public | Readiness check; returns HTTP 503 when MongoDB is disconnected |
 | GET | `/auth/csrf` | Public | Issue CSRF token and cookie |
 | POST | `/auth/register` | Public, rate-limited | Create a student account |
 | POST | `/auth/login` | Public, rate-limited | Sign in with email/password |
@@ -57,12 +60,34 @@ All paths below are relative to `/api/v1`. Requests with bodies use JSON. Mutati
 
 Course price and certificate fields are only retained as claims when the course is verified. Unverified courses are explicitly marked `unverified`; a verified price requires `lastVerifiedAt`.
 
+Courses may also define `learningOutcomes` and `modules`. Each module requires at least one lesson; lessons contain plain-text `content` and may include a `resourceUrl` for supplementary external material. Every in-platform lesson is required for SkillBridge completion. A lesson's external URL is not treated as a verified completion activity. Existing course records remain valid with an empty `modules` array; no data migration is required.
+
+Example curriculum fields for `POST /admin/courses`:
+
+```json
+{
+  "learningOutcomes": ["Build a responsive page", "Explain the page structure"],
+  "modules": [{
+    "title": "HTML foundations",
+    "description": "Create a semantic page structure.",
+    "lessons": [{
+      "title": "Semantic elements",
+      "content": "Use headings, paragraphs, and landmarks to describe a page.",
+      "duration": "15 minutes",
+      "resourceUrl": "https://example.com/reference"
+    }]
+  }]
+}
+```
+
 ### Student learning activity
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET, POST | `/enrollments` | List or enroll in a published course, roadmap, or project |
-| PATCH | `/enrollments/:id` | Update enrollment status/progress |
+| PATCH | `/enrollments/:id` | Drop an active course or update non-course enrollment state |
+| GET | `/enrollments/:id/course-progress` | Read progress for an owned course enrollment |
+| POST | `/enrollments/:id/lessons/:lessonId/complete` | Complete a lesson belonging to an owned course enrollment |
 | GET, POST | `/progress` | List or save roadmap stage progress |
 | PATCH | `/progress/:id` | Update an owned roadmap progress record |
 | GET, POST | `/bookmarks` | List or bookmark a published career, course, or project |
@@ -74,6 +99,7 @@ Course price and certificate fields are only retained as claims when the course 
 | GET | `/reports/me` | List own reports |
 
 Enrollment, progress, bookmarks, and notifications are scoped to the authenticated user. Roadmap completion is calculated from required stages; optional stages do not reduce the completion percentage.
+Course completion is derived on the server from the enrollment's completed lesson IDs and the course's current in-platform curriculum. Course progress cannot be set with `PATCH /enrollments/:id`. All lesson completions are owner-checked, and stale lesson IDs no longer count if the curriculum changes. External course activity is not counted.
 
 ### Community
 

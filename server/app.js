@@ -34,7 +34,7 @@ const apiLimiter = rateLimit({
   limit: 300,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  skip: (req) => req.path === '/health',
+  skip: (req) => req.path === '/health' || req.path === '/ready',
   message: {
     success: false,
     message: 'Too many requests. Please try again later.',

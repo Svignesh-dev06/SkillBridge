@@ -13,6 +13,7 @@ const enrollmentSchema = new mongoose.Schema({
   item: {type: mongoose.Schema.Types.ObjectId, required: true, refPath: 'itemModel'},
   status: {type: String, enum: ['enrolled', 'in_progress', 'completed', 'dropped'], default: 'enrolled'},
   progressPercentage: {type: Number, min: 0, max: 100, default: 0},
+  completedLessonIds: [{type: mongoose.Schema.Types.ObjectId}],
   startedAt: {type: Date, default: Date.now},
   completedAt: {type: Date, default: null},
   lastAccessedAt: {type: Date, default: Date.now},

@@ -7,6 +7,7 @@ if (!process.env.JWT_SECRET) process.env.JWT_SECRET = 'test-only-secret-that-is-
 if (!process.env.CLIENT_URL) process.env.CLIENT_URL = 'http://localhost:5173'
 
 const request = require('supertest')
+const mongoose = require('mongoose')
 const app = require('../app')
 const {courseSchema} = require('../validators/resource.validators')
 const {registerSchema} = require('../validators/auth.validators')
@@ -18,6 +19,28 @@ test('health endpoint reports API and database state without exposing configurat
   assert.equal(response.body.success, true)
   assert.equal(response.body.data.status, 'ok')
   assert.equal(JSON.stringify(response.body).includes('mongodb://'), false)
+})
+
+test('health remains live while readiness reflects database connectivity', async () => {
+  const originalReadyState = mongoose.connection.readyState
+  try {
+    mongoose.connection.readyState = 0
+    const healthResponse = await request(app).get('/api/v1/health')
+    const disconnectedResponse = await request(app).get('/api/v1/ready')
+
+    assert.equal(healthResponse.status, 200)
+    assert.equal(healthResponse.body.data.status, 'ok')
+    assert.equal(disconnectedResponse.status, 503)
+    assert.equal(disconnectedResponse.body.success, false)
+    assert.equal(disconnectedResponse.body.data.status, 'not_ready')
+
+    mongoose.connection.readyState = 1
+    const connectedResponse = await request(app).get('/api/v1/ready')
+    assert.equal(connectedResponse.status, 200)
+    assert.equal(connectedResponse.body.data.status, 'ready')
+  } finally {
+    mongoose.connection.readyState = originalReadyState
+  }
 })
 
 test('unsafe auth requests require a CSRF token', async () => {
@@ -59,6 +82,12 @@ test('malformed public resource identifiers are rejected', async () => {
   assert.equal(response.status, 400)
 })
 
+test('course progress reads require an authenticated owner', async () => {
+  const response = await request(app)
+    .get('/api/v1/enrollments/aaaaaaaaaaaaaaaaaaaaaaaa/course-progress')
+  assert.equal(response.status, 401)
+})
+
 test('course pricing claims require verification metadata', () => {
   const course = {
     title: 'Verified Course',
@@ -71,6 +100,32 @@ test('course pricing claims require verification metadata', () => {
   assert.equal(courseSchema.safeParse(course).success, false)
   assert.equal(courseSchema.safeParse({...course, lastVerifiedAt: '2025-01-01'}).success, true)
   assert.equal(courseSchema.safeParse({...course, priceType: 'unverified', price: 99}).success, false)
+})
+
+test('trackable lessons require content and accept only safe resource URLs', () => {
+  const course = {
+    title: 'Verified Course',
+    description: 'A sufficiently detailed course description.',
+    shortDescription: 'A useful short course description.',
+    provider: 'Example Provider',
+    courseUrl: 'https://example.com/course',
+    modules: [{
+      title: 'Foundations',
+      lessons: [{title: 'Getting started', content: 'Read this lesson before completing it.'}],
+    }],
+  }
+  assert.equal(courseSchema.safeParse(course).success, true)
+  assert.equal(courseSchema.safeParse({
+    ...course,
+    modules: [{title: 'Foundations', lessons: [{title: 'Getting started', content: ''}]}],
+  }).success, false)
+  assert.equal(courseSchema.safeParse({
+    ...course,
+    modules: [{
+      title: 'Foundations',
+      lessons: [{title: 'Getting started', content: 'Lesson content.', resourceUrl: 'javascript:alert(1)'}],
+    }],
+  }).success, false)
 })
 
 test('password byte limits and profile URL protocols are validated', () => {

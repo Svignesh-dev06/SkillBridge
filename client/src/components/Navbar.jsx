@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {Link} from 'react-router-dom'
 import {useTheme} from '../hooks/useTheme'
+import {useAuth} from '../hooks/useAuth'
 import {AppIcon} from './WorkspaceLayout'
 
 const WORKSPACE_GROUPS = [
@@ -10,6 +11,7 @@ const WORKSPACE_GROUPS = [
       {label: 'Dashboard', to: '/dashboard'},
       {label: 'Career explorer', to: '/careers'},
       {label: 'Course library', to: '/courses'},
+      {label: 'Roadmap library', to: '/roadmaps'},
       {label: 'Project hub', to: '/projects'},
     ],
   },
@@ -44,6 +46,9 @@ function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [exploreOpen, setExploreOpen] = useState(false)
   const {theme, setPreference} = useTheme()
+  const {user} = useAuth()
+  const visibleWorkspaceGroups = WORKSPACE_GROUPS.filter((group) => group.title !== 'Admin preview' || user?.role === 'admin')
+  const workspacePath = user?.role === 'admin' ? '/admin' : '/dashboard'
 
   const closeExploreMenu = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -93,7 +98,7 @@ function Navbar() {
                   Learning paths on this page
                 </Link>
                 <div className="sb-home-nav-groups">
-                  {WORKSPACE_GROUPS.map((group) => (
+                  {visibleWorkspaceGroups.map((group) => (
                     <div className="sb-home-nav-group" key={group.title}>
                       <p>{group.title}</p>
                       {group.links.map((link) => (
@@ -120,8 +125,8 @@ function Navbar() {
           <AppIcon name={theme === 'dark' ? 'sun' : 'moon'} size={16}/>
         </button>
 
-        <Link to="/sign-in" className="btn-signin">
-          SIGN IN
+        <Link to={user ? workspacePath : '/sign-in'} className="btn-signin">
+          {user ? 'MY WORKSPACE' : 'SIGN IN'}
         </Link>
 
         <button
@@ -143,7 +148,7 @@ function Navbar() {
           <Link to="/about" onClick={() => setMenuOpen(false)}>ABOUT US</Link>
           <Link to="/help" onClick={() => setMenuOpen(false)}>HELP CENTER</Link>
           <div className="sb-home-mobile-pages">
-            {WORKSPACE_GROUPS.map((group) => (
+            {visibleWorkspaceGroups.map((group) => (
               <div className="sb-home-mobile-group" key={group.title}>
                 <p>{group.title}</p>
                 {group.links.map((link) => (
@@ -158,8 +163,8 @@ function Navbar() {
             <AppIcon name={theme === 'dark' ? 'sun' : 'moon'} size={16}/>
             Switch to {theme === 'dark' ? 'light' : 'dark'} theme
           </button>
-          <Link to="/sign-in" className="mobile-signin" onClick={() => setMenuOpen(false)}>
-            SIGN IN
+          <Link to={user ? workspacePath : '/sign-in'} className="mobile-signin" onClick={() => setMenuOpen(false)}>
+            {user ? 'MY WORKSPACE' : 'SIGN IN'}
           </Link>
         </div>
       )}

@@ -34,6 +34,7 @@ const {
   enrollmentCreateSchema,
   enrollmentUpdateSchema,
   enrollmentQuerySchema,
+  courseLessonParamsSchema,
   progressCreateSchema,
   progressUpdateSchema,
   progressQuerySchema,
@@ -67,6 +68,19 @@ router.get('/health', (_req, res) => {
     data: {
       status: 'ok',
       database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+      timestamp: new Date().toISOString(),
+    },
+  })
+})
+
+router.get('/ready', (_req, res) => {
+  const isDatabaseConnected = mongoose.connection.readyState === 1
+  return res.status(isDatabaseConnected ? 200 : 503).json({
+    success: isDatabaseConnected,
+    message: isDatabaseConnected ? 'SkillBridge API is ready.' : 'SkillBridge API is not ready.',
+    data: {
+      status: isDatabaseConnected ? 'ready' : 'not_ready',
+      database: isDatabaseConnected ? 'connected' : 'disconnected',
       timestamp: new Date().toISOString(),
     },
   })
@@ -108,6 +122,8 @@ router.get('/reports/me', requireAuth, validate(reportListQuerySchema, 'query'),
 router.post('/enrollments', requireAuth, validate(enrollmentCreateSchema), learning.createEnrollment)
 router.get('/enrollments', requireAuth, validate(enrollmentQuerySchema, 'query'), learning.listEnrollments)
 router.patch('/enrollments/:id', requireAuth, validate(idParams, 'params'), validate(enrollmentUpdateSchema), learning.updateEnrollment)
+router.get('/enrollments/:id/course-progress', requireAuth, validate(idParams, 'params'), learning.getCourseProgress)
+router.post('/enrollments/:id/lessons/:lessonId/complete', requireAuth, validate(courseLessonParamsSchema, 'params'), learning.completeCourseLesson)
 router.post('/progress', requireAuth, validate(progressCreateSchema), learning.createProgress)
 router.get('/progress', requireAuth, validate(progressQuerySchema, 'query'), learning.listProgress)
 router.patch('/progress/:id', requireAuth, validate(idParams, 'params'), validate(progressUpdateSchema), learning.updateProgress)
