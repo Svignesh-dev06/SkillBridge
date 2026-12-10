@@ -18,6 +18,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_BASE_PATH: /SkillBridge/
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,9 +36,19 @@ jobs:
         working-directory: client
         run: npm ci
 
+      - name: Check deployment configuration
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "Repository variable VITE_API_URL must contain the deployed API base URL, including /api/v1."
+            exit 1
+          fi
+
       - name: Build site
         working-directory: client
         run: npm run build
+
+      - name: Add GitHub Pages route fallback
+        run: cp client/dist/index.html client/dist/404.html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

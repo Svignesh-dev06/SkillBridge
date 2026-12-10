@@ -8,16 +8,42 @@ async function startServer() {
   await connectDB()
 
   const server = http.createServer(app)
-  server.listen(config.port, () => {
-    console.info(`SkillBridge API listening on port https://localhost:${config.port}.`)
+  await new Promise((resolve, reject) => {
+    const onError = (error) => reject(error)
+    server.once('error', onError)
+    server.listen(config.port, () => {
+      server.off('error', onError)
+      console.info(`SkillBridge API listening on http://localhost:${config.port}/api/v1.`)
+      resolve()
+    })
   })
 
+  let shutdownPromise
   const shutdown = (signal) => {
+    if (shutdownPromise) return shutdownPromise
     console.info(`${signal} received. Shutting down gracefully.`)
-    server.close(async () => {
-      await mongoose.disconnect()
-      process.exit(0)
+    shutdownPromise = new Promise((resolve) => {
+      const forceClose = setTimeout(() => {
+        server.closeAllConnections?.()
+        mongoose.disconnect().finally(() => {
+          process.exitCode = 1
+          resolve()
+        })
+      }, 10000)
+      forceClose.unref()
+      server.close(async (error) => {
+        clearTimeout(forceClose)
+        try {
+          await mongoose.disconnect()
+          if (error) process.exitCode = 1
+        } catch (disconnectError) {
+          console.error(`MongoDB shutdown failed (${disconnectError.name || 'error'}).`)
+          process.exitCode = 1
+        }
+        resolve()
+      })
     })
+    return shutdownPromise
   }
 
   process.once('SIGINT', () => shutdown('SIGINT'))

@@ -4,7 +4,8 @@ import {AppIcon} from '../../components/WorkspaceLayout'
 import {EmptyState, PageHeading, SectionHeading} from '../../components/ui/WorkspaceUI'
 import {useAuth} from '../../hooks/useAuth'
 import {useApiQuery} from '../../hooks/useApiQuery'
-import {getApiErrorMessage, learningApi} from '../../lib/api'
+import {api, getApiErrorMessage, learningApi} from '../../lib/api'
+import {learningPathCatalog, toPreviewCourse} from '../../data/learningPathCatalog'
 
 function PageFeedback({loading, error, retry}) {
   if (loading) {
@@ -59,6 +60,35 @@ function Pagination({pagination, onPageChange}) {
   )
 }
 
+function BookmarkButton({itemType, item}) {
+  const {user} = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const query = useApiQuery('/bookmarks', {itemType, item: item?._id, limit: 1}, Boolean(user && item?._id))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const bookmark = (query.data?.bookmarks || []).find((saved) => String(saved.item?._id || saved.item) === String(item?._id))
+  const toggle = async () => {
+    if (!user) {
+      navigate('/sign-in', {state: {from: location}})
+      return
+    }
+    if (user.role !== 'student' || !item?._id) return
+    setBusy(true)
+    setError('')
+    try {
+      if (bookmark) await api.delete(`/bookmarks/${bookmark._id}`)
+      else await api.post('/bookmarks', {itemType, item: item._id})
+      query.retry()
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <span className="sb-bookmark-action"><button className="sb-button sb-button-secondary" type="button" disabled={busy || query.loading || Boolean(query.error) || Boolean(user && user.role !== 'student')} onClick={toggle}>{busy ? 'Saving…' : bookmark ? 'Remove bookmark' : user ? 'Save bookmark' : 'Sign in to save'}</button>{error && <small role="alert">{error}</small>}</span>
+}
+
 function CatalogCard({resource, item}) {
   const title = item.title
   const description = item.shortDescription || item.description
@@ -69,15 +99,16 @@ function CatalogCard({resource, item}) {
   if (resource === 'courses') {
     return (
       <article className="sb-card sb-course-card sb-live-card">
+        {item.image && <div className="sb-catalog-art-wrap"><img className="sb-catalog-art" src={item.image} onError={(event) => {event.currentTarget.src = item.imageFallback}} alt={`${title} course photo`} loading="lazy"/>{item.imageCreditUrl && <a className="sb-image-credit" href={item.imageCreditUrl} target="_blank" rel="noreferrer">Photo: {item.imageCredit} / Unsplash</a>}</div>}
         <div className="sb-course-top">
           <span className="sb-provider-mark"><AppIcon name="book" size={19}/></span>
-          <span className={`sb-status-pill${item.availabilityStatus === 'available' && item.lastVerifiedAt ? ' is-available' : ''}`}>{availabilityLabel(item.availabilityStatus, item.lastVerifiedAt)}</span>
+          <span className={`sb-status-pill${item.availabilityStatus === 'available' && item.lastVerifiedAt ? ' is-available' : ''}`}>{item.isLocalPreview ? 'Curriculum preview' : availabilityLabel(item.availabilityStatus, item.lastVerifiedAt)}</span>
         </div>
         <span className="sb-card-category">{item.provider} · {difficultyLabel(item.difficulty)}</span>
         <h3>{title}</h3>
         <p>{description}</p>
         <div className="sb-tag-row">{skills.slice(0, 3).map((skill) => <span className="sb-tag" key={skill}>{skill}</span>)}</div>
-        <div className="sb-course-meta"><span>{item.duration || 'Duration not provided'}</span><span>{coursePrice(item)}</span></div>
+        <div className="sb-course-meta"><span>{item.duration || 'Duration not provided'}</span><span>{item.isLocalPreview ? 'SkillBridge path' : coursePrice(item)}</span></div>
         <Link to={link} className="sb-text-link">View course details <AppIcon name="arrow" size={15}/></Link>
       </article>
     )
@@ -86,6 +117,7 @@ function CatalogCard({resource, item}) {
   const icon = resource === 'careers' ? item.icon || 'compass' : resource === 'roadmaps' ? 'map' : 'layers'
   return (
     <article className={`sb-card ${resource === 'projects' ? 'sb-project-card' : 'sb-path-card'} sb-live-card`}>
+      {item.image && <div className="sb-catalog-art-wrap"><img className="sb-catalog-art" src={item.image} onError={(event) => {event.currentTarget.src = item.imageFallback}} alt={`${title} learning path photo`} loading="lazy"/>{item.imageCreditUrl && <a className="sb-image-credit" href={item.imageCreditUrl} target="_blank" rel="noreferrer">Photo: {item.imageCredit} / Unsplash</a>}</div>}
       <div className={resource === 'projects' ? 'sb-project-art' : `sb-card-icon tint-${item.tint || 'blue'}`} aria-hidden="true">
         <AppIcon name={icon} size={resource === 'projects' ? 26 : 20}/>
       </div>
@@ -119,7 +151,19 @@ function ResourceLibraryPage({resource, title, eyebrow, description}) {
   }), [availabilityStatus, debouncedSearch, difficulty, page, priceType, resource, sort])
   const {data, loading, error, retry} = useApiQuery(`/${resource}`, params)
   const items = data?.items || []
-  const total = data?.pagination?.total ?? items.length
+  const hasPathPreviews = (resource === 'careers' || resource === 'courses') && !loading && items.length === 0
+  const previewItems = resource === 'courses' ? learningPathCatalog.map(toPreviewCourse) : learningPathCatalog
+  const visibleItems = hasPathPreviews
+    ? previewItems.filter((item) => {
+      const searchValue = debouncedSearch.trim().toLowerCase()
+      const matchesSearch = !searchValue || [item.title, item.category, item.description, ...(item.skills || [])].join(' ').toLowerCase().includes(searchValue)
+      const matchesDifficulty = !difficulty || item.difficulty === difficulty
+      const matchesPrice = resource !== 'courses' || !priceType || priceType === 'unverified'
+      const matchesAvailability = resource !== 'courses' || !availabilityStatus || availabilityStatus === 'unknown'
+      return matchesSearch && matchesDifficulty && matchesPrice && matchesAvailability
+    }).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? b.slug.localeCompare(a.slug) : 0)
+    : items
+  const total = hasPathPreviews ? visibleItems.length : data?.pagination?.total ?? items.length
 
   const updateFilter = (setter) => (event) => {
     setter(event.target.value)
@@ -129,6 +173,20 @@ function ResourceLibraryPage({resource, title, eyebrow, description}) {
   return (
     <>
       <PageHeading eyebrow={eyebrow} title={title} description={description}/>
+      {resource === 'courses' && <section className="sb-course-library-hero">
+        <div className="sb-course-library-mark"><AppIcon name="book" size={26}/></div>
+        <div className="sb-course-library-copy">
+          <span className="sb-card-category">YOUR NEXT LEARNING STEP</span>
+          <h2>Choose a course. Build a skill.</h2>
+          <p>Compare the provider, difficulty, and in-platform lessons before you enroll. Your completed lessons stay connected to your learning progress.</p>
+          <Link className="sb-button sb-button-secondary" to="/my-courses">View my courses <AppIcon name="arrow" size={15}/></Link>
+        </div>
+        <ol className="sb-course-library-steps">
+          <li><span>01</span><strong>Explore</strong><small>Find a course for your goal</small></li>
+          <li><span>02</span><strong>Review</strong><small>Check lessons and details</small></li>
+          <li><span>03</span><strong>Track</strong><small>Save progress as you learn</small></li>
+        </ol>
+      </section>}
       <div className="sb-library-toolbar">
         <label className="sb-search sb-library-search">
           <span className="sb-search-icon"><AppIcon name="compass" size={17}/></span>
@@ -143,16 +201,17 @@ function ResourceLibraryPage({resource, title, eyebrow, description}) {
         </>}
         <label className="sb-filter-control"><span>Sort by</span><select value={sort} onChange={updateFilter(setSort)}><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="title">Title</option></select></label>
       </div>
-      {!loading && !error && <p className="sb-result-count" aria-live="polite">{total} published {resource}</p>}
-      <PageFeedback loading={loading} error={error} retry={retry}/>
-      {!loading && !error && (items.length
+      {!loading && <p className="sb-result-count" aria-live="polite">{hasPathPreviews ? `${total} learning path previews` : `${total} published ${resource}`}</p>}
+      <PageFeedback loading={loading} error={hasPathPreviews ? null : error} retry={retry}/>
+      {hasPathPreviews && <p className="sb-catalog-preview-note" role="status">Explore these learning path previews without signing in. A published administrator course is required for account enrollment and saved course progress.</p>}
+      {!loading && (!error || hasPathPreviews) && (visibleItems.length
         ? <>
           <div className={`sb-card-grid ${resource === 'courses' || resource === 'projects' ? 'sb-card-grid-2' : 'sb-card-grid-3'}`}>
-            {items.map((item) => <CatalogCard key={item._id} resource={resource} item={item}/>)}
+            {visibleItems.map((item) => <CatalogCard key={item._id || item.slug} resource={resource} item={item}/>)}
           </div>
           <Pagination pagination={data?.pagination} onPageChange={setPage}/>
         </>
-        : <EmptyState title={`No published ${resource} found`} description="Try a different search or filter, or check back when more learning resources are published."/>)}
+        : <EmptyState title={hasPathPreviews ? 'No paths match those filters' : `No published ${resource} found`} description={hasPathPreviews ? 'Clear a filter or try another search term to see the available learning paths.' : 'Try a different search or filter, or check back when more learning resources are published.'}/>)}
     </>
   )
 }
@@ -196,27 +255,34 @@ function ResourceLinks({resources}) {
 export function CareerDetailPage() {
   const {slug} = useParams()
   const {data, error, loading, retry} = useApiQuery(`/careers/${slug}`)
-  const career = data?.item
-  const roadmapsQuery = useApiQuery('/roadmaps', {careerPath: career?._id, limit: 6}, Boolean(career))
+  const publishedCareer = data?.item
+  const previewCareer = learningPathCatalog.find((path) => path.slug === slug)
+  const career = publishedCareer || previewCareer
+  const isBuiltInPreview = !publishedCareer && Boolean(previewCareer)
+  const roadmapsQuery = useApiQuery('/roadmaps', {careerPath: publishedCareer?._id, limit: 6}, Boolean(publishedCareer))
   const roadmaps = roadmapsQuery.data?.items || []
 
   return (
     <>
       <div className="sb-breadcrumb"><Link to="/careers">Career explorer</Link><span>/</span><span>{career?.title || 'Career path'}</span></div>
-      <DetailFeedback loading={loading} error={error} retry={retry}/>
-      {!loading && !error && career && <>
+      <DetailFeedback loading={!isBuiltInPreview && loading} error={!isBuiltInPreview && error} retry={retry}/>
+      {(isBuiltInPreview || (!loading && !error)) && career && <>
         <section className="sb-detail-hero">
+          {career.image && <><img className="sb-path-detail-image" src={career.image} onError={(event) => {event.currentTarget.src = career.imageFallback}} alt={`${career.title} learning path photo`}/>{career.imageCreditUrl && <a className="sb-detail-image-credit" href={career.imageCreditUrl} target="_blank" rel="noreferrer">Photo by {career.imageCredit} on Unsplash</a>}</>}
           <div className="sb-card-icon sb-card-icon-large tint-blue"><AppIcon name={career.icon || 'compass'} size={24}/></div>
-          <span className="sb-card-category">{career.category || 'Published career path'}</span>
+          <span className="sb-card-category">{isBuiltInPreview ? 'SkillBridge starter path preview' : career.category || 'Published career path'}</span>
           <h1>{career.title}</h1>
           <p>{career.description}</p>
-          <div className="sb-detail-actions"><Link className="sb-button sb-button-primary" to="/roadmaps">Explore roadmaps <AppIcon name="arrow" size={16}/></Link><Link className="sb-button sb-button-secondary" to="/courses">Browse courses</Link></div>
+          {isBuiltInPreview && <p className="sb-catalog-preview-note">Browse this curriculum without signing in. Dashboard access and saved course progress require a student account and a course published by an administrator.</p>}
+          <div className="sb-detail-actions">{isBuiltInPreview ? <><Link className="sb-button sb-button-primary" to={`/courses/${career.slug}`}>View course curriculum <AppIcon name="arrow" size={16}/></Link><Link className="sb-button sb-button-secondary" to="/register">Create student account</Link></> : <><Link className="sb-button sb-button-primary" to="/roadmaps">Explore roadmaps <AppIcon name="arrow" size={16}/></Link><Link className="sb-button sb-button-secondary" to="/courses">Browse courses</Link><BookmarkButton itemType="career" item={career}/></>}</div>
         </section>
         <div className="sb-detail-columns">
           <section className="sb-panel"><SectionHeading title="Skills to explore"/>{career.skills?.length ? <div className="sb-tag-row sb-tag-row-large">{career.skills.map((skill) => <span className="sb-tag" key={skill}>{skill}</span>)}</div> : <p className="sb-detail-body">No skills have been listed for this career path yet.</p>}</section>
           <aside className="sb-panel sb-path-summary"><span className="sb-card-category">PATH OVERVIEW</span><h2>Learning outcomes</h2>{career.learningOutcomes?.length ? <ul className="sb-outcome-list">{career.learningOutcomes.map((outcome) => <li key={outcome}>{outcome}</li>)}</ul> : <p className="sb-detail-body">Learning outcomes have not been added yet.</p>}<div className="sb-summary-line"><span>Estimated duration</span><strong>{career.estimatedDuration || 'Not specified'}</strong></div></aside>
         </div>
-        <section className="sb-section-block"><SectionHeading title="Related published roadmaps"/><PageFeedback loading={roadmapsQuery.loading} error={roadmapsQuery.error} retry={roadmapsQuery.retry}/>{!roadmapsQuery.loading && !roadmapsQuery.error && (roadmaps.length ? <div className="sb-card-grid sb-card-grid-2">{roadmaps.map((roadmap) => <CatalogCard key={roadmap._id} resource="roadmaps" item={roadmap}/>)}</div> : <EmptyState title="No roadmaps published yet" description="There are no published roadmaps linked to this career path yet."/>)}</section>
+        {isBuiltInPreview
+          ? <><section className="sb-section-block"><SectionHeading title="Learning sequence"/><div className="sb-path-module-grid">{career.modules.map((module, index) => <article className="sb-panel sb-path-module" key={module.title}><span className="sb-path-module-number">STEP {String(index + 1).padStart(2, '0')}</span><h2>{module.title}</h2><p>{module.description}</p><ul>{module.lessons.map((lesson) => <li key={lesson.title}><span>{lesson.title}</span><small>{lesson.duration}</small></li>)}</ul></article>)}</div></section><section className="sb-panel sb-path-project"><span className="sb-card-category">PORTFOLIO PROJECT</span><h2>Put the path into practice</h2><p>{career.projectBrief}</p><Link className="sb-button sb-button-secondary" to="/courses">Browse all learning paths <AppIcon name="arrow" size={15}/></Link></section></>
+          : <section className="sb-section-block"><SectionHeading title="Related published roadmaps"/><PageFeedback loading={roadmapsQuery.loading} error={roadmapsQuery.error} retry={roadmapsQuery.retry}/>{!roadmapsQuery.loading && !roadmapsQuery.error && (roadmaps.length ? <div className="sb-card-grid sb-card-grid-2">{roadmaps.map((roadmap) => <CatalogCard key={roadmap._id} resource="roadmaps" item={roadmap}/>)}</div> : <EmptyState title="No roadmaps published yet" description="There are no published roadmaps linked to this career path yet."/>)}</section>}
       </>}
     </>
   )
@@ -235,7 +301,7 @@ export function ProjectDetailPage() {
           <div className="sb-project-art sb-project-art-large"><AppIcon name="layers" size={34}/></div>
           <span className="sb-card-category">{difficultyLabel(project.difficulty)} · Published project</span>
           <h1>{project.title}</h1><p>{project.description}</p>
-          <div className="sb-detail-actions">{project.demoUrl && <a className="sb-button sb-button-primary" href={project.demoUrl} target="_blank" rel="noreferrer">Open project demo <AppIcon name="arrow" size={16}/></a>}{project.githubUrl && <a className="sb-button sb-button-secondary" href={project.githubUrl} target="_blank" rel="noreferrer">View source</a>}</div>
+          <div className="sb-detail-actions">{project.demoUrl && <a className="sb-button sb-button-primary" href={project.demoUrl} target="_blank" rel="noreferrer">Open project demo <AppIcon name="arrow" size={16}/></a>}{project.githubUrl && <a className="sb-button sb-button-secondary" href={project.githubUrl} target="_blank" rel="noreferrer">View source</a>}<BookmarkButton itemType="project" item={project}/></div>
         </section>
         <div className="sb-detail-columns">
           <section className="sb-panel"><SectionHeading title="Problem statement"/><p className="sb-detail-body">{project.problemStatement || project.shortDescription}</p>{project.features?.length > 0 && <div className="sb-project-detail-section"><h2>Features to build</h2><ul className="sb-outcome-list">{project.features.map((feature) => <li key={feature}>{feature}</li>)}</ul></div>}</section>
@@ -252,12 +318,14 @@ export function CourseDetailPage() {
   const navigate = useNavigate()
   const {user, loading: authLoading} = useAuth()
   const {data, error, loading, retry} = useApiQuery(`/courses/${slug}`)
-  const course = data?.item
+  const previewPath = learningPathCatalog.find((path) => path.slug === slug)
+  const isLocalPreview = !data?.item && Boolean(previewPath)
+  const course = data?.item || (previewPath ? toPreviewCourse(previewPath) : undefined)
   const enrollmentQuery = useApiQuery('/enrollments', {
     itemType: 'course',
     item: course?._id,
     limit: 50,
-  }, Boolean(course && user && !authLoading))
+  }, Boolean(course?._id && user && !authLoading))
   const [createdEnrollment, setCreatedEnrollment] = useState(null)
   const [enrolling, setEnrolling] = useState(false)
   const [enrollmentError, setEnrollmentError] = useState('')
@@ -288,20 +356,25 @@ export function CourseDetailPage() {
   return (
     <>
       <div className="sb-breadcrumb"><Link to="/courses">Course library</Link><span>/</span><span>{course?.title || 'Course'}</span></div>
-      <DetailFeedback loading={loading} error={error} retry={retry}/>
-      {!loading && !error && course && <>
+      <DetailFeedback loading={!isLocalPreview && loading} error={!isLocalPreview && error} retry={retry}/>
+      {(isLocalPreview || (!loading && !error)) && course && <>
         <section className="sb-detail-hero sb-course-detail">
+          {course.image && <><img className="sb-path-detail-image" src={course.image} onError={(event) => {event.currentTarget.src = course.imageFallback}} alt={`${course.title} curriculum photo`}/>{course.imageCreditUrl && <a className="sb-detail-image-credit" href={course.imageCreditUrl} target="_blank" rel="noreferrer">Photo by {course.imageCredit} on Unsplash</a>}</>}
           <span className="sb-provider-mark sb-provider-mark-large"><AppIcon name="book" size={24}/></span>
-          <span className="sb-card-category">{course.provider} · {difficultyLabel(course.difficulty)}</span>
+          <span className="sb-card-category">{isLocalPreview ? 'SkillBridge starter curriculum preview' : `${course.provider} · ${difficultyLabel(course.difficulty)}`}</span>
           <h1>{course.title}</h1><p>{course.shortDescription}</p>
           <div className="sb-detail-actions">
-            {enrollment
+            {!isLocalPreview && <BookmarkButton itemType="course" item={course}/>}
+            {isLocalPreview
+              ? user ? <Link className="sb-button sb-button-primary" to="/dashboard">Open student dashboard <AppIcon name="arrow" size={16}/></Link> : <Link className="sb-button sb-button-primary" to="/register">Create student account <AppIcon name="arrow" size={16}/></Link>
+              : enrollment
               ? <Link className="sb-button sb-button-primary" to={`/courses/${course.slug}/learn`}>{enrollment.status === 'completed' ? 'Review course' : 'Continue learning'} <AppIcon name="arrow" size={16}/></Link>
               : <button className="sb-button sb-button-primary" type="button" disabled={authLoading || enrollmentQuery.loading || enrolling || (course.availabilityStatus === 'unavailable' && Boolean(course.lastVerifiedAt)) || Boolean(enrollmentQuery.error) || Boolean(user && user.role !== 'student')} onClick={startEnrollment}>{authLoading ? 'Checking account…' : enrollmentQuery.loading ? 'Checking enrollment…' : enrolling ? 'Adding course…' : user?.role && user.role !== 'student' ? 'Student account required' : user ? 'Enroll in this course' : 'Sign in to enroll'} <AppIcon name="arrow" size={16}/></button>}
-            {course.courseUrl && <a className="sb-button sb-button-secondary" href={course.courseUrl} target="_blank" rel="noreferrer">Open on {course.provider} <AppIcon name="arrow" size={15}/></a>}
+            {!isLocalPreview && course.courseUrl && <a className="sb-button sb-button-secondary" href={course.courseUrl} target="_blank" rel="noreferrer">Open on {course.provider} <AppIcon name="arrow" size={15}/></a>}
           </div>
-          {course.courseUrl && <p className="sb-external-course-note">External provider content is not verified by SkillBridge. Only the in-platform lessons below count toward SkillBridge progress.</p>}
-          {enrollment && <p className="sb-form-message" role="status">{enrollment.status === 'completed' ? 'All required in-platform lessons are complete.' : `${enrollment.progressPercentage || 0}% of required in-platform lessons complete.`}</p>}
+          {isLocalPreview && <p className="sb-catalog-preview-note">This page shows the full starter curriculum. Enrollment and saved lesson progress become available when an administrator publishes it as a live course.</p>}
+          {!isLocalPreview && course.courseUrl && <p className="sb-external-course-note">External provider content is not verified by SkillBridge. Only the in-platform lessons below count toward SkillBridge progress.</p>}
+          {!isLocalPreview && enrollment && <p className="sb-form-message" role="status">{enrollment.status === 'completed' ? 'All required in-platform lessons are complete.' : `${enrollment.progressPercentage || 0}% of required in-platform lessons complete.`}</p>}
           {enrollmentError && <p className="sb-form-message is-error" role="alert">{enrollmentError}</p>}
           {enrollmentSuccess && <p className="sb-form-message" role="status">{enrollmentSuccess}</p>}
           {enrollmentQuery.error && <p className="sb-form-message is-error" role="alert">{enrollmentQuery.error}</p>}
@@ -310,13 +383,13 @@ export function CourseDetailPage() {
           <SectionHeading title="Course information"/>
           <div className="sb-fact-grid">
             <div><span>Provider</span><strong>{course.provider}</strong></div>
-            <div><span>Price</span><strong><CoursePriceDetails course={course}/></strong></div>
-            <div><span>Availability</span><strong>{availabilityLabel(course.availabilityStatus, course.lastVerifiedAt)}</strong></div>
+            <div><span>Price</span><strong>{isLocalPreview ? 'Not applicable to curriculum preview' : <CoursePriceDetails course={course}/>}</strong></div>
+            <div><span>Availability</span><strong>{isLocalPreview ? 'Learning path preview' : availabilityLabel(course.availabilityStatus, course.lastVerifiedAt)}</strong></div>
             <div><span>Estimated duration</span><strong>{course.duration || 'Not specified'}</strong></div>
             <div><span>Language</span><strong>{course.language || 'Not specified'}</strong></div>
-            <div><span>Certificate</span><strong>{course.hasCertificate == null || !course.lastVerifiedAt ? 'Not verified' : course.hasCertificate ? course.certificateCost == null ? 'Available' : `Available · ${course.certificateCost} ${course.currency || ''}` : 'Not offered'}</strong></div>
+            <div><span>Certificate</span><strong>{isLocalPreview ? 'Not specified' : course.hasCertificate == null || !course.lastVerifiedAt ? 'Not verified' : course.hasCertificate ? course.certificateCost == null ? 'Available' : `Available · ${course.certificateCost} ${course.currency || ''}` : 'Not offered'}</strong></div>
           </div>
-          <p className="sb-course-verified-date">{course.lastVerifiedAt ? `Provider claims last verified ${new Date(course.lastVerifiedAt).toLocaleDateString()}.` : 'Provider, price, and certificate claims have not been verified.'}</p>
+          <p className="sb-course-verified-date">{isLocalPreview ? 'This is a SkillBridge curriculum outline, not an external provider course listing.' : course.lastVerifiedAt ? `Provider claims last verified ${new Date(course.lastVerifiedAt).toLocaleDateString()}.` : 'Provider, price, and certificate claims have not been verified.'}</p>
           <div className="sb-course-learning">
             <div><h2>Skills covered</h2>{course.skills?.length ? <div className="sb-tag-row">{course.skills.map((skill) => <span className="sb-tag" key={skill}>{skill}</span>)}</div> : <p className="sb-detail-body">Skills have not been listed.</p>}</div>
             <div><h2>Learning outcomes</h2>{course.learningOutcomes?.length ? <ul className="sb-outcome-list">{course.learningOutcomes.map((outcome) => <li key={outcome}>{outcome}</li>)}</ul> : <p className="sb-detail-body">No learning outcomes have been provided.</p>}</div>
@@ -325,10 +398,10 @@ export function CourseDetailPage() {
         <section className="sb-section-block sb-curriculum">
           <SectionHeading title="In-platform curriculum"/>
           {course.modules?.length ? <div className="sb-curriculum-list">{course.modules.map((module, index) => (
-            <details className="sb-panel sb-curriculum-module" key={module._id || module.title} open={index === 0}>
+            <details className={`sb-panel sb-curriculum-module${isLocalPreview ? ' sb-curriculum-preview' : ''}`} key={module._id || module.title} open={index === 0}>
               <summary><span><strong>{module.title}</strong><small>{module.lessons?.length || 0} required lessons</small></span><AppIcon name="arrow" size={18}/></summary>
               {module.description && <p>{module.description}</p>}
-              <ol>{module.lessons?.map((lesson, lessonIndex) => <li key={lesson._id || lesson.title}><span>{lesson.title}</span><small>{lesson.duration || `Lesson ${lessonIndex + 1}`}</small></li>)}</ol>
+              <ol>{module.lessons?.map((lesson, lessonIndex) => <li key={lesson._id || lesson.title}><span>{lesson.title}</span><small>{lesson.duration || `Lesson ${lessonIndex + 1}`}</small>{isLocalPreview && <p>{lesson.content}</p>}</li>)}</ol>
             </details>
           ))}</div> : <EmptyState title="No in-platform lessons yet" description="This published course has no SkillBridge-hosted lessons. External provider activity is not counted as course completion."/>}
         </section>

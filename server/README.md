@@ -4,7 +4,7 @@ The backend is a versioned Express REST API backed by MongoDB and Mongoose. It o
 
 ## Run locally
 
-1. Copy `.env.example` to `.env` and set `MONGODB_URI` and a private, randomly generated `JWT_SECRET` of at least 32 characters.
+1. Copy `.env.example` to `.env` and set `MONGODB_URI` and a private, randomly generated `JWT_SECRET` of at least 32 characters. Local development uses the isolated `skillbridge_test` database by default (`MONGODB_DB_NAME`); production should use the separate `skillbridge` database. The configured name overrides any database path in `MONGODB_URI`.
 2. Set `CLIENT_URL` to the frontend origin. Google sign-in additionally needs the matching `GOOGLE_CLIENT_ID`.
 3. Install packages and start the API from this directory:
 

@@ -48,6 +48,7 @@ const {
   commentCreateSchema,
   commentsQuerySchema,
   moderationSchema,
+  adminModerationQuerySchema,
 } = require('../validators/community.validators')
 const {reportCreateSchema, reportListQuerySchema, reportUpdateSchema} = require('../validators/report.validators')
 const {dateRangeQuerySchema, auditQuerySchema, publicationSchema} = require('../validators/admin.validators')
@@ -142,6 +143,8 @@ router.get('/admin/users', validate(adminUsersQuerySchema, 'query'), users.listU
 router.patch('/admin/users/:id', validate(idParams, 'params'), validate(adminUserUpdateSchema), users.updateUser)
 router.get('/admin/reports', validate(reportListQuerySchema, 'query'), reports.listReports)
 router.patch('/admin/reports/:id', validate(idParams, 'params'), validate(reportUpdateSchema), reports.updateReport)
+router.get('/admin/community/posts', validate(adminModerationQuerySchema, 'query'), community.listAdminPosts)
+router.get('/admin/community/comments', validate(adminModerationQuerySchema, 'query'), community.listAdminComments)
 
 function registerResourceAdminRoutes(path, createSchema, updateSchema, listHandler, createHandler, updateHandler, deleteHandler, moderateHandler) {
   router.get(`/admin/${path}`, validate(publicListQuery, 'query'), listHandler)

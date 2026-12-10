@@ -34,6 +34,7 @@ const careerSchema = z.object({
 }).strict()
 
 const roadmapStage = z.object({
+  _id: objectId.optional(),
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().min(5).max(2000),
   order: z.number().int().min(1),
@@ -60,6 +61,7 @@ const roadmapSchema = z.object({
 }).strict()
 
 const courseLessonSchema = z.object({
+  _id: objectId.optional(),
   title: z.string().trim().min(2).max(160),
   content: z.string().trim().min(1).max(15000),
   duration: z.string().trim().max(80).optional(),
@@ -67,6 +69,7 @@ const courseLessonSchema = z.object({
 }).strict()
 
 const courseModuleSchema = z.object({
+  _id: objectId.optional(),
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().max(1000).optional(),
   lessons: z.array(courseLessonSchema).min(1).max(30),

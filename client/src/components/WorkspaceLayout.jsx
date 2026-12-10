@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {Link, NavLink, Outlet, useNavigate} from 'react-router-dom'
+import {Link, NavLink, Outlet, useLocation, useNavigate} from 'react-router-dom'
 import {useTheme} from '../hooks/useTheme'
 import {useAuth} from '../hooks/useAuth'
 import {getApiErrorMessage} from '../lib/api'
@@ -75,6 +75,8 @@ function NavigationGroup({title, links, onNavigate}) {
           end={link.to === '/admin' || link.to === '/dashboard'}
           key={link.to}
           to={link.to}
+          aria-label={link.label}
+          title={link.label}
           className={({isActive}) => `sb-nav-link${isActive ? ' is-active' : ''}`}
           onClick={onNavigate}
         >
@@ -87,7 +89,9 @@ function NavigationGroup({title, links, onNavigate}) {
 }
 
 function WorkspaceLayout() {
+  const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
   const {theme, setPreference} = useTheme()
@@ -109,8 +113,8 @@ function WorkspaceLayout() {
   }
 
   return (
-    <div className="sb-workspace">
-      <aside className={`sb-sidebar${menuOpen ? ' is-open' : ''}`}>
+    <div className={`sb-workspace${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
+      <aside id="student-sidebar" className={`sb-sidebar${menuOpen ? ' is-open' : ''}`}>
         <Link className="sb-brand" to="/" aria-label="SkillBridge home">
           <span className="sb-brand-mark">S</span>
           <span>SkillBridge</span>
@@ -131,7 +135,10 @@ function WorkspaceLayout() {
 
       <div className="sb-main">
         <header className="sb-topbar">
-          <button className="sb-icon-button sb-menu-button" type="button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+          <button className="sb-icon-button sb-menu-button" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-controls="student-sidebar" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+            <AppIcon name="menu" size={20}/>
+          </button>
+          <button className="sb-icon-button sb-collapse-button" type="button" aria-label={sidebarCollapsed ? 'Expand dashboard navigation' : 'Collapse dashboard navigation'} title={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'} aria-controls="student-sidebar" aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}>
             <AppIcon name="menu" size={20}/>
           </button>
           <div className="sb-topbar-context">
@@ -153,7 +160,7 @@ function WorkspaceLayout() {
           </div>
         </header>
         {logoutError && <p className="sb-workspace-error" role="alert">{logoutError}</p>}
-        <main className="sb-content"><Outlet /></main>
+        <main key={location.pathname} className="sb-content"><Outlet /></main>
         <footer className="sb-footer"><span>SkillBridge · Learn. Build. Grow.</span><span>{user ? 'Your learning workspace' : 'Browse published learning resources'}</span></footer>
       </div>
     </div>

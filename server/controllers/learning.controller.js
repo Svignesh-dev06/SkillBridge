@@ -273,6 +273,7 @@ const listBookmarks = asyncHandler(async (req, res) => {
   const {page, limit, skip} = getPagination(query)
   const filter = {user: req.user.id}
   if (query.itemType) filter.itemType = query.itemType
+  if (query.item) filter.item = query.item
   const [bookmarks, total] = await Promise.all([
     Bookmark.find(filter).populate('item').sort({createdAt: -1}).skip(skip).limit(limit),
     Bookmark.countDocuments(filter),

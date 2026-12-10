@@ -44,17 +44,10 @@ const WORKSPACE_GROUPS = [
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [exploreOpen, setExploreOpen] = useState(false)
   const {theme, setPreference} = useTheme()
   const {user} = useAuth()
   const visibleWorkspaceGroups = WORKSPACE_GROUPS.filter((group) => group.title !== 'Admin preview' || user?.role === 'admin')
   const workspacePath = user?.role === 'admin' ? '/admin' : '/dashboard'
-
-  const closeExploreMenu = (event) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      setExploreOpen(false)
-    }
-  }
 
   return (
     <header className="navbar">
@@ -82,36 +75,7 @@ function Navbar() {
       <div className="nav-right">
         <nav className="nav-links" aria-label="Primary Navigation">
           <Link to="/#home">HOME</Link>
-          <div className="sb-home-nav-explore" onBlur={closeExploreMenu}>
-            <button
-              type="button"
-              className="sb-home-nav-trigger"
-              aria-expanded={exploreOpen}
-              aria-controls="sb-home-workspace-menu"
-              onClick={() => setExploreOpen((open) => !open)}
-            >
-              EXPLORE <span aria-hidden="true">⌄</span>
-            </button>
-            {exploreOpen && (
-              <div className="sb-home-nav-dropdown" id="sb-home-workspace-menu">
-                <Link className="sb-home-section-link" to="/#courses" onClick={() => setExploreOpen(false)}>
-                  Learning paths on this page
-                </Link>
-                <div className="sb-home-nav-groups">
-                  {visibleWorkspaceGroups.map((group) => (
-                    <div className="sb-home-nav-group" key={group.title}>
-                      <p>{group.title}</p>
-                      {group.links.map((link) => (
-                        <Link to={link.to} key={link.to} onClick={() => setExploreOpen(false)}>
-                          {link.label}
-                        </Link>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <Link to="/careers">EXPLORE</Link>
           <Link to="/about">ABOUT US</Link>
           <Link to="/help">HELP CENTER</Link>
         </nav>
@@ -143,8 +107,8 @@ function Navbar() {
 
       {menuOpen && (
         <div className="mobile-menu">
-          <Link to="/#home" onClick={() => setMenuOpen(false)}>HOME</Link>
-          <Link to="/#courses" onClick={() => setMenuOpen(false)}>COURSES</Link>
+          <Link to="/" onClick={() => setMenuOpen(false)}>HOME</Link>
+          <Link to="/courses" onClick={() => setMenuOpen(false)}>COURSES</Link>
           <Link to="/about" onClick={() => setMenuOpen(false)}>ABOUT US</Link>
           <Link to="/help" onClick={() => setMenuOpen(false)}>HELP CENTER</Link>
           <div className="sb-home-mobile-pages">

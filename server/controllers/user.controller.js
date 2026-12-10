@@ -18,13 +18,14 @@ const updateProfile = asyncHandler(async (req, res) => {
 })
 
 const updatePassword = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user.id).select('+password')
+  const user = await User.findById(req.user.id).select('+password +tokenVersion')
   if (!user) throw new ApiError(404, 'User not found.')
   const {currentPassword, newPassword} = req.validated.body
   if (!user.password || !(await user.comparePassword(currentPassword))) {
     throw new ApiError(400, 'Current password is incorrect.')
   }
   user.password = newPassword
+  user.tokenVersion = (user.tokenVersion || 0) + 1
   await user.save()
   return sendSuccess(res, {message: 'Password updated.', data: null})
 })

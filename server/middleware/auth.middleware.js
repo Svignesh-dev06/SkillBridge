@@ -19,8 +19,10 @@ const requireAuth = asyncHandler(async (req, res, next) => {
     throw new ApiError(401, 'Authentication is required.')
   }
 
-  const user = await User.findById(payload.sub).select('_id name email role isActive')
-  if (!user || !user.isActive) throw new ApiError(401, 'Authentication is required.')
+  const user = await User.findById(payload.sub).select('_id name email role isActive +tokenVersion')
+  if (!user || !user.isActive || (payload.ver || 0) !== (user.tokenVersion || 0)) {
+    throw new ApiError(401, 'Authentication is required.')
+  }
 
   req.user = user
   return next()

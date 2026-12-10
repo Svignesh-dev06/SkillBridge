@@ -31,6 +31,12 @@ const moderationSchema = z.object({
   status: z.enum(['published', 'hidden', 'flagged']),
 }).strict()
 
+const adminModerationQuerySchema = z.object({
+  ...pagination,
+  status: z.enum(['published', 'hidden', 'flagged']).optional(),
+  postId: objectId.optional(),
+}).strict()
+
 module.exports = {
   communityListQuerySchema,
   postCreateSchema,
@@ -38,4 +44,5 @@ module.exports = {
   commentCreateSchema,
   commentsQuerySchema,
   moderationSchema,
+  adminModerationQuerySchema,
 }

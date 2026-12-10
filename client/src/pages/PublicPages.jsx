@@ -18,10 +18,10 @@ export function AboutPage() {
 }
 
 const helpTopics = [
-  {title: 'Getting started', body: 'Browse career paths, open a roadmap, and use its steps to explore what to learn next.', links: [{text: 'Career explorer', to: '/careers'}, {text: 'Learning dashboard', to: '/dashboard'}]},
-  {title: 'Courses and projects', body: 'Course details are marked for verification. Check a provider directly before relying on price, certificate, or availability information.', links: [{text: 'Course library', to: '/courses'}, {text: 'Project hub', to: '/projects'}]},
-  {title: 'Account and privacy', body: 'Account, profile, and progress screens are UI previews until secure authentication and APIs are connected.', links: [{text: 'Sign in', to: '/sign-in'}, {text: 'Profile preview', to: '/profile'}]},
-  {title: 'Community', body: 'Be respectful, protect personal information, and give specific, constructive feedback when taking part.', links: [{text: 'Community preview', to: '/community'}]},
+  {title: 'Getting started', body: 'Create a student account, sign in, browse published career paths, and start a roadmap or course from its detail page.', links: [{text: 'Career explorer', to: '/careers'}, {text: 'Sign in', to: '/sign-in'}]},
+  {title: 'Courses and projects', body: 'Review provider details and course lessons before enrolling. Only completed in-platform lessons count toward SkillBridge course progress.', links: [{text: 'Course library', to: '/courses'}, {text: 'Project hub', to: '/projects'}]},
+  {title: 'Account and privacy', body: 'Your account and learning progress use authenticated API requests. You can update your profile, change your password, and sign out from your workspace.', links: [{text: 'Sign in', to: '/sign-in'}, {text: 'Profile', to: '/profile'}]},
+  {title: 'Community', body: 'Signed-in students can publish discussions, reply, and like posts. Be respectful, protect personal information, and give constructive feedback.', links: [{text: 'Community', to: '/community'}]},
 ]
 
 export function HelpCenterPage() {
@@ -29,7 +29,7 @@ export function HelpCenterPage() {
     <div className="sb-public-page-inner">
       <p className="sb-eyebrow">HELP CENTER</p>
       <h1>Answers for your learning journey.</h1>
-      <p className="sb-public-lead">A quick guide to the SkillBridge preview and the learning tools it brings together.</p>
+      <p className="sb-public-lead">A quick guide to your account, courses, and learning tools.</p>
       <div className="sb-help-grid">{helpTopics.map((topic) => <article className="sb-public-help-card" key={topic.title}><span className="sb-card-category">SKILLBRIDGE GUIDE</span><h2>{topic.title}</h2><p>{topic.body}</p><div>{topic.links.map((link) => <Link to={link.to} key={link.to}>{link.text} <span aria-hidden="true">→</span></Link>)}</div></article>)}</div>
       <div className="sb-public-path-preview"><div><p className="sb-eyebrow">POPULAR PATHS</p><h2>Not sure where to begin?</h2></div><div>{careerPaths.slice(0, 3).map((path) => <Link key={path.slug} to={`/careers/${path.slug}`}>{path.title}<span aria-hidden="true">→</span></Link>)}</div></div>
     </div>

@@ -17,7 +17,7 @@ const cookieOptions = {
 }
 
 function issueAuthCookie(res, user) {
-  const token = jwt.sign({sub: user.id}, config.jwtSecret, {expiresIn: config.jwtExpiresIn})
+  const token = jwt.sign({sub: user.id, ver: user.tokenVersion || 0}, config.jwtSecret, {expiresIn: config.jwtExpiresIn})
   res.cookie(config.authCookieName, token, cookieOptions)
 }
 
@@ -58,7 +58,7 @@ const register = asyncHandler(async (req, res) => {
 
 const login = asyncHandler(async (req, res) => {
   const {email, password} = req.validated.body
-  const user = await User.findOne({email}).select('+password')
+  const user = await User.findOne({email}).select('+password +tokenVersion')
   if (!user || !user.isActive || !(await user.comparePassword(password))) {
     throw new ApiError(401, 'Email or password is incorrect.')
   }
@@ -86,7 +86,7 @@ const googleLogin = asyncHandler(async (req, res) => {
     throw new ApiError(401, 'Google could not verify this account.')
   }
 
-  let user = await User.findOne({googleId: payload.sub}).select('+googleId')
+  let user = await User.findOne({googleId: payload.sub}).select('+googleId +tokenVersion')
   if (!user) {
     const existingAccount = await User.exists({email: payload.email.toLowerCase()})
     if (existingAccount) {
@@ -115,7 +115,19 @@ const getCurrentUser = asyncHandler(async (req, res) => {
   return sendSuccess(res, {message: 'Current user loaded.', data: {user}})
 })
 
-const logout = asyncHandler(async (_req, res) => {
+const logout = asyncHandler(async (req, res) => {
+  const token = req.cookies?.[config.authCookieName]
+  let payload
+  if (token) {
+    try {
+      payload = jwt.verify(token, config.jwtSecret)
+    } catch {
+      // Invalid or expired cookies are cleared below; there is no active session to revoke.
+    }
+  }
+  if (typeof payload?.sub === 'string') {
+    await User.updateOne({_id: payload.sub}, {$inc: {tokenVersion: 1}})
+  }
   res.clearCookie(config.authCookieName, cookieOptions)
   res.clearCookie(config.csrfCookieName, {
     ...cookieOptions,

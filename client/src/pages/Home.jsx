@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import {Link} from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import HeroBackground from '../components/HeroBackground'
 
@@ -246,9 +247,9 @@ function Home() {
                 DevOps, and Digital Marketing through real-world project-based learning.
               </p>
               <div className="hero-actions">
-                <a href="#courses" className="btn-primary">
+                <Link to="/careers" className="btn-primary">
                   Explore Paths
-                </a>
+                </Link>
                 <a href="#about" className="btn-secondary">
                   Learn More
                 </a>
@@ -265,18 +266,18 @@ function Home() {
         {/* Domain Focus Strip */}
         <section id="domains" className="badges-strip">
           <div className="domain-pills">
-            <a href="#courses" className="pill">
+            <Link to="/careers" className="pill">
               <span className="dot" /> Full-Stack Development
-            </a>
-            <a href="#courses" className="pill">
+            </Link>
+            <Link to="/careers" className="pill">
               <span className="dot" /> Data Science &amp; AI
-            </a>
-            <a href="#courses" className="pill">
+            </Link>
+            <Link to="/careers" className="pill">
               <span className="dot" /> DevOps &amp; Cloud
-            </a>
-            <a href="#courses" className="pill">
+            </Link>
+            <Link to="/careers" className="pill">
               <span className="dot" /> Digital Marketing
-            </a>
+            </Link>
           </div>
           <div className="tagline-pill">
             Project-Based Tech Learning for Students &bull; Your Bridge From Education to Career
@@ -313,9 +314,9 @@ function Home() {
                         </span>
                       ))}
                     </div>
-                    <a href="#get-started" className="card-link">
+                    <Link to="/careers" className="card-link">
                       Explore Path <span aria-hidden="true">&rarr;</span>
-                    </a>
+                    </Link>
                   </div>
                 </article>
               ))}
@@ -426,12 +427,12 @@ function Home() {
               Join thousands of students building real-world projects and launching modern tech careers.
             </p>
             <div className="hero-actions">
-              <a href="#courses" className="btn-primary">
+              <Link to="/register" className="btn-primary">
                 Get Started Free
-              </a>
-              <a href="#help" className="btn-secondary">
+              </Link>
+              <Link to="/courses" className="btn-secondary">
                 Explore Syllabus
-              </a>
+              </Link>
             </div>
           </div>
         </section>

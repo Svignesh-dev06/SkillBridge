@@ -111,6 +111,29 @@ const listComments = asyncHandler(async (req, res) => {
   })
 })
 
+const listAdminPosts = asyncHandler(async (req, res) => {
+  const {page, limit, skip} = getPagination(req.validated.query)
+  const filter = {}
+  if (req.validated.query.status) filter.status = req.validated.query.status
+  const [posts, total] = await Promise.all([
+    CommunityPost.find(filter).populate('author', 'name email').sort({updatedAt: -1}).skip(skip).limit(limit),
+    CommunityPost.countDocuments(filter),
+  ])
+  return sendSuccess(res, {message: 'Community moderation queue loaded.', data: {posts}, pagination: makePagination(page, limit, total)})
+})
+
+const listAdminComments = asyncHandler(async (req, res) => {
+  const {page, limit, skip} = getPagination(req.validated.query)
+  const filter = {}
+  if (req.validated.query.status) filter.status = req.validated.query.status
+  if (req.validated.query.postId) filter.post = req.validated.query.postId
+  const [comments, total] = await Promise.all([
+    Comment.find(filter).populate('author', 'name email').populate('post', 'title').sort({updatedAt: -1}).skip(skip).limit(limit),
+    Comment.countDocuments(filter),
+  ])
+  return sendSuccess(res, {message: 'Community comments loaded.', data: {comments}, pagination: makePagination(page, limit, total)})
+})
+
 const createComment = asyncHandler(async (req, res) => {
   const post = await CommunityPost.findOne({_id: req.validated.params.postId, status: 'published'})
   if (!post) throw new ApiError(404, 'Community post not found.')
@@ -199,6 +222,8 @@ module.exports = {
   likePost,
   unlikePost,
   listComments,
+  listAdminPosts,
+  listAdminComments,
   createComment,
   deleteComment,
   moderatePost,

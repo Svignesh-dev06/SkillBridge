@@ -5,15 +5,20 @@ import {ThemeProvider} from './components/ThemeProvider'
 import {PreviewStateProvider} from './components/PreviewState'
 import {WorkspaceLayout} from './components/WorkspaceLayout'
 import PublicLayout from './layouts/PublicLayout'
+import LearningLayout from './layouts/LearningLayout'
 import AdminLayout from './layouts/AdminLayout'
 import {AuthProvider} from './contexts/AuthContext'
 import {RequireAdmin, RequireStudent} from './components/RouteGuards'
 import {AboutPage, HelpCenterPage} from './pages/PublicPages'
 import {
+  AdminCatalogPage,
+  AdminCommunityPage,
+  AdminReportsPage,
   AdminAnalyticsPage,
-  AdminManagementPage,
+  AdminCourseManagementPage,
   AdminOverviewPage,
   AdminSettingsPage,
+  AdminUsersPage,
 } from './pages/admin/AdminPages'
 import {
   AuthPage,
@@ -51,16 +56,18 @@ function App() {
           <Route path="/about" element={<AboutPage/>}/>
           <Route path="/help" element={<HelpCenterPage/>}/>
         </Route>
+        <Route element={<LearningLayout/>}>
+          <Route path="/careers" element={<CareerExplorerPage />} />
+          <Route path="/careers/:slug" element={<CareerDetailPage />} />
+          <Route path="/courses" element={<CoursesPage />} />
+          <Route path="/courses/:slug" element={<CourseDetailPage />} />
+        </Route>
         <Route path="/sign-in" element={<AuthPage mode="sign-in" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route path="/forgot-password" element={<AuthPage mode="recovery" />} />
         <Route path="/reset-password" element={<AuthPage mode="reset" />} />
         <Route element={<WorkspaceLayout />}>
-          <Route path="/careers" element={<CareerExplorerPage />} />
-          <Route path="/careers/:slug" element={<CareerDetailPage />} />
           <Route path="/roadmaps" element={<RoadmapsPage />} />
-          <Route path="/courses" element={<CoursesPage />} />
-          <Route path="/courses/:slug" element={<CourseDetailPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:slug" element={<ProjectDetailPage />} />
           <Route element={<RequireStudent/>}>
@@ -81,13 +88,13 @@ function App() {
         <Route element={<RequireAdmin/>}>
         <Route path="/admin" element={<AdminLayout/>}>
           <Route index element={<AdminOverviewPage/>}/>
-          <Route path="users" element={<AdminManagementPage section="users"/>}/>
-          <Route path="career-paths" element={<AdminManagementPage section="career-paths"/>}/>
-          <Route path="roadmaps" element={<AdminManagementPage section="roadmaps"/>}/>
-          <Route path="courses" element={<AdminManagementPage section="courses"/>}/>
-          <Route path="projects" element={<AdminManagementPage section="projects"/>}/>
-          <Route path="community" element={<AdminManagementPage section="community"/>}/>
-          <Route path="reports" element={<AdminAnalyticsPage/>}/>
+          <Route path="users" element={<AdminUsersPage/>}/>
+          <Route path="career-paths" element={<AdminCatalogPage resource="careers" title="Career paths"/>}/>
+          <Route path="roadmaps" element={<AdminCatalogPage resource="roadmaps" title="Roadmaps"/>}/>
+          <Route path="courses" element={<AdminCourseManagementPage/>}/>
+          <Route path="projects" element={<AdminCatalogPage resource="projects" title="Projects"/>}/>
+          <Route path="community" element={<AdminCommunityPage/>}/>
+          <Route path="reports" element={<AdminReportsPage/>}/>
           <Route path="analytics" element={<AdminAnalyticsPage/>}/>
           <Route path="settings" element={<AdminSettingsPage/>}/>
         </Route>

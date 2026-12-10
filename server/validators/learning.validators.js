@@ -49,6 +49,7 @@ const bookmarkCreateSchema = z.object({
 const bookmarkQuerySchema = z.object({
   ...pagination,
   itemType: z.enum(['career', 'course', 'project']).optional(),
+  item: objectId.optional(),
 }).strict()
 
 module.exports = {

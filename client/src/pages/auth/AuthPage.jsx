@@ -85,10 +85,10 @@ export function AuthPage({mode}) {
       : <span>New to SkillBridge? <Link to="/register">Create an account</Link></span>
 
   return (
-    <main className={`sb-auth-page${isSignIn ? ' sb-auth-signin-page' : ''}`}>
+    <main key={location.pathname} className={`sb-auth-page${isSignIn ? ' sb-auth-signin-page' : ''}`}>
+      <HeroBackground/>
       {isSignIn ? (
         <>
-        <HeroBackground/>
         <div className="sb-auth-signin-layout">
           <section className="sb-auth-visual">
             <Link className="sb-brand sb-auth-brand" to="/" aria-label="SkillBridge Home">

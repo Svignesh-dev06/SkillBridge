@@ -1,7 +1,8 @@
 import axios from 'axios'
 
-const defaultApiUrl = import.meta.env.DEV ? 'http://localhost:5000/api/v1' : '/api/v1'
+const defaultApiUrl = import.meta.env.DEV ? 'http://localhost:5000/api/v1' : ''
 const apiBaseUrl = (import.meta.env.VITE_API_URL || defaultApiUrl).replace(/\/+$/, '')
+const missingProductionApiUrl = !import.meta.env.DEV && !import.meta.env.VITE_API_URL
 const safeMethods = new Set(['get', 'head', 'options'])
 let csrfToken = ''
 let csrfRequest = null
@@ -28,6 +29,9 @@ async function getCsrfToken() {
 }
 
 api.interceptors.request.use(async (config) => {
+  if (missingProductionApiUrl) {
+    throw new Error('The SkillBridge API URL is not configured. Set VITE_API_URL before deploying the client.')
+  }
   const method = (config.method || 'get').toLowerCase()
   if (!safeMethods.has(method) && config.url !== '/auth/csrf') {
     config.headers['X-CSRF-Token'] = await getCsrfToken()
