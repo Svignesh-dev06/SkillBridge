@@ -19,7 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://skillbridge-api.onrender.com/api/v1' }}
+      VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
       VITE_BASE_PATH: /SkillBridge/
     steps:
       - name: Checkout repository
@@ -39,7 +40,7 @@ jobs:
       - name: Check deployment configuration
         run: |
           if [ -z "$VITE_API_URL" ]; then
-            echo "Repository variable VITE_API_URL must contain the deployed API base URL, including /api/v1."
+            echo "Set repository variable VITE_API_URL to the deployed API base URL, including /api/v1."
             exit 1
           fi
 

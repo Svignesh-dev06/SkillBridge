@@ -12,9 +12,10 @@ The repository deploys the React client to GitHub Pages and defines the Express 
 
 ## 2. Deploy the client
 
-1. In GitHub repository **Settings → Secrets and variables → Actions → Variables**, add `VITE_API_URL` with the deployed API base URL, including `/api/v1` (for example, `https://api.example.com/api/v1`). This URL is public client configuration, not a secret.
-2. In **Settings → Pages**, select **GitHub Actions** as the deployment source.
-3. Push to `main` or run the Pages workflow manually. The workflow builds the client, requires `VITE_API_URL`, and includes a Pages 404 fallback for client-side routes.
+1. In GitHub repository **Settings → Secrets and variables → Actions → Variables**, set `VITE_API_URL` to the deployed API base URL, including `/api/v1` (for example, `https://api.example.com/api/v1`). The workflow falls back to the Render hostname declared by the blueprint when this variable is absent; replace that fallback if your Render service has a different public hostname. This URL is public client configuration, not a secret.
+2. To enable Google sign-in, create a Google OAuth Web client. Add the exact GitHub Pages or custom frontend origin to its authorized JavaScript origins. Set the same client ID as the GitHub Actions variable `VITE_GOOGLE_CLIENT_ID` and the Render environment variable `GOOGLE_CLIENT_ID`. These IDs are public; do not put a client secret in any `VITE_*` variable. Until configured, email/password sign-in remains available.
+3. In **Settings → Pages**, select **GitHub Actions** as the deployment source.
+4. Push to `main` or run the Pages workflow manually. The workflow builds the client and includes a Pages 404 fallback for client-side routes.
 
 The Pages build uses `/SkillBridge/` as its asset base. If the GitHub repository name changes, update `VITE_BASE_PATH` in `.github/workflows/deploy-pages.yml` to match the repository path.
 

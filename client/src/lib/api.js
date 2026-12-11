@@ -72,6 +72,10 @@ export const authApi = {
     const response = await api.post('/auth/login', credentials)
     return response.data.data.user
   },
+  async signInWithGoogle(credential) {
+    const response = await api.post('/auth/google', {credential})
+    return response.data.data.user
+  },
   async signOut() {
     const response = await api.post('/auth/logout')
     resetCsrfToken()

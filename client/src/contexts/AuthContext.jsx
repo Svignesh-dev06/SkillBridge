@@ -61,6 +61,13 @@ export function AuthProvider({children}) {
     return signedInUser
   }, [])
 
+  const signInWithGoogle = useCallback(async (credential) => {
+    setError('')
+    const signedInUser = await authApi.signInWithGoogle(credential)
+    setUser(signedInUser)
+    return signedInUser
+  }, [])
+
   const signOut = useCallback(async () => {
     setError('')
     await authApi.signOut()
@@ -74,8 +81,9 @@ export function AuthProvider({children}) {
     refreshSession,
     register,
     signIn,
+    signInWithGoogle,
     signOut,
-  }), [user, loading, error, refreshSession, register, signIn, signOut])
+  }), [user, loading, error, refreshSession, register, signIn, signInWithGoogle, signOut])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

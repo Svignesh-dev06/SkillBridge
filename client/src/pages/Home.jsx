@@ -314,7 +314,7 @@ function Home() {
                         </span>
                       ))}
                     </div>
-                    <Link to="/careers" className="card-link">
+                    <Link to={`/academy/${{fullstack:'full-stack', datascience:'data-analytics', devops:'devops', marketing:'digital-marketing'}[path.id] || 'frontend'}`} className="card-link">
                       Explore Path <span aria-hidden="true">&rarr;</span>
                     </Link>
                   </div>

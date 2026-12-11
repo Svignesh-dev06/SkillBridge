@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {Link, useLocation, useNavigate} from 'react-router-dom'
 import HeroBackground from '../../components/HeroBackground'
 import {AppIcon} from '../../components/WorkspaceLayout'
@@ -8,7 +8,7 @@ import {getApiErrorMessage} from '../../lib/api'
 export function AuthPage({mode}) {
   const navigate = useNavigate()
   const location = useLocation()
-  const {user, loading, register, signIn} = useAuth()
+  const {user, loading, register, signIn, signInWithGoogle} = useAuth()
   const isRegister = mode === 'register'
   const isRecovery = mode === 'recovery'
   const isReset = mode === 'reset'
@@ -21,12 +21,71 @@ export function AuthPage({mode}) {
   const [googleNotice, setGoogleNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submittedAuth, setSubmittedAuth] = useState(false)
+  const googleButtonRef = useRef(null)
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 
   useEffect(() => {
     if (!loading && user && !submittedAuth && (isSignIn || isRegister)) {
       navigate(user.role === 'admin' ? '/admin' : '/dashboard', {replace: true})
     }
   }, [isRegister, isSignIn, loading, navigate, submittedAuth, user])
+
+  useEffect(() => {
+    if (!isSignIn && !isRegister) return undefined
+    if (!googleClientId) return undefined
+
+    let active = true
+    const renderGoogleButton = () => {
+      if (!active || !window.google?.accounts?.id || !googleButtonRef.current) return
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async ({credential}) => {
+          if (!active || !credential) return
+          setSubmitting(true)
+          setSubmittedAuth(true)
+          setGoogleNotice('')
+          try {
+            const signedInUser = await signInWithGoogle(credential)
+            const requestedPath = location.state?.from?.pathname
+            const defaultPath = signedInUser.role === 'admin' ? '/admin' : '/dashboard'
+            const canReturnToPath = requestedPath
+              && requestedPath !== '/sign-in'
+              && requestedPath !== '/register'
+              && (signedInUser.role === 'admin' ? requestedPath.startsWith('/admin') : !requestedPath.startsWith('/admin'))
+            navigate(canReturnToPath ? requestedPath : defaultPath, {replace: true})
+          } catch (requestError) {
+            setSubmittedAuth(false)
+            setGoogleNotice(getApiErrorMessage(requestError))
+          } finally {
+            setSubmitting(false)
+          }
+        },
+      })
+      googleButtonRef.current.replaceChildren()
+      window.google.accounts.id.renderButton(googleButtonRef.current, {type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: 320})
+    }
+
+    let script = document.querySelector('script[data-skillbridge-google]')
+    const onLoad = () => renderGoogleButton()
+    const onError = () => setGoogleNotice('Google sign-in could not load. Please use email and password.')
+    if (!window.google?.accounts?.id) {
+      if (!script) {
+        script = document.createElement('script')
+        script.src = 'https://accounts.google.com/gsi/client'
+        script.async = true
+        script.defer = true
+        script.dataset.skillbridgeGoogle = 'true'
+        document.head.appendChild(script)
+      }
+      script.addEventListener('load', onLoad)
+      script.addEventListener('error', onError)
+    } else renderGoogleButton()
+    return () => {
+      active = false
+      script?.removeEventListener('load', onLoad)
+      script?.removeEventListener('error', onError)
+    }
+  }, [googleClientId, isRegister, isSignIn, location.state, navigate, signInWithGoogle])
 
   const submit = async (event) => {
     event.preventDefault()
@@ -85,9 +144,9 @@ export function AuthPage({mode}) {
       : <span>New to SkillBridge? <Link to="/register">Create an account</Link></span>
 
   return (
-    <main key={location.pathname} className={`sb-auth-page${isSignIn ? ' sb-auth-signin-page' : ''}`}>
+    <main key={location.pathname} className={`sb-auth-page${isSignIn || isRegister ? ' sb-auth-signin-page' : ''}`}>
       <HeroBackground/>
-      {isSignIn ? (
+      {isSignIn || isRegister ? (
         <>
         <div className="sb-auth-signin-layout">
           <section className="sb-auth-visual">
@@ -101,8 +160,8 @@ export function AuthPage({mode}) {
             </Link>
             <div className="sb-auth-visual-copy">
               <p className="sb-auth-visual-kicker">LEARN. BUILD. GROW.</p>
-              <h2>Hello,<br/><span>welcome!</span></h2>
-              <p>Pick up where you left off. Your next skill, project, and opportunity are waiting.</p>
+              <h2>{isRegister ? <>Start your<br/><span>journey!</span></> : <>Hello,<br/><span>welcome!</span></>}</h2>
+              <p>{isRegister ? 'Build your skills one lesson at a time. Create your account and choose your first learning path.' : 'Pick up where you left off. Your next skill, project, and opportunity are waiting.'}</p>
               <div className="sb-auth-visual-tags"><span>LEARN</span><i/><span>BUILD</span><i/><span>GROW</span></div>
             </div>
             <div className="sb-auth-visual-footer"><span>YOUR LEARNING JOURNEY</span><span>One step at a time</span></div>
@@ -110,22 +169,14 @@ export function AuthPage({mode}) {
           <section className="sb-auth-card sb-auth-signin-card">
             <Link className="sb-auth-back" to="/">← Back to SkillBridge</Link>
             <div className="sb-auth-signin-heading">
-              <p className="sb-eyebrow">STUDENT ACCESS</p>
-              <h1>Welcome back</h1>
-              <p className="sb-auth-intro">Sign in to continue your learning journey.</p>
+              <p className="sb-eyebrow">{isRegister ? 'START LEARNING' : 'STUDENT ACCESS'}</p>
+              <h1>{isRegister ? 'Create your account' : 'Welcome back'}</h1>
+              <p className="sb-auth-intro">{isRegister ? 'Create your account to begin your learning journey.' : 'Sign in to continue your learning journey.'}</p>
             </div>
             {authForm}
             <div className="sb-auth-divider"><span>OR</span></div>
-            <button className="sb-google-signin" type="button" onClick={() => setGoogleNotice('Google sign-in is not configured here. Use your email and password.')}>
-              <svg aria-hidden="true" viewBox="0 0 48 48">
-                <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.9-.4-4.3H24v8.1h11c-.5 2.6-2 4.8-4.3 6.3l7 5.4c4.1-3.8 6.5-9.3 6.5-15.5z"/>
-                <path fill="#34A853" d="M24 44c5.9 0 10.8-2 14.4-5.3l-7-5.4c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-8.9l-7.2 5.6C8.2 39.2 15.5 44 24 44z"/>
-                <path fill="#FBBC05" d="M11.8 26.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.2-5.6C3.2 15 2.4 18.4 2.4 22s.8 7 2.2 10.1l7.2-5.6z"/>
-                <path fill="#EA4335" d="M24 8.6c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.8 2 29.9 0 24 0 15.5 0 8.2 4.8 4.6 11.9l7.2 5.6C13.5 12.4 18.3 8.6 24 8.6z"/>
-              </svg>
-              <span>Continue with Google</span>
-            </button>
-            {googleNotice && <p className="sb-google-signin-notice" role="status">{googleNotice}</p>}
+            {googleClientId ? <div className="sb-google-signin" ref={googleButtonRef} aria-label="Continue with Google"/> : <button className="sb-google-signin" type="button" disabled>Continue with Google</button>}
+            {(googleNotice || (!googleClientId && 'Google sign-in needs setup. Email and password sign-in are available.')) && <p className="sb-google-signin-notice" role="status">{googleNotice || 'Google sign-in needs setup. Email and password sign-in are available.'}</p>}
             <div className="sb-auth-switch">{authSwitch}</div>
           </section>
         </div>

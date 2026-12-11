@@ -44,6 +44,7 @@ import {
 } from './pages/WorkspacePages'
 import './styles/workspace.css'
 import './styles/theme.css'
+import {ProgramPage, CoursePage, ExamPage, CertificatePage} from './pages/student/AcademyPages'
 
 function App() {
   return (
@@ -62,6 +63,10 @@ function App() {
           <Route path="/courses" element={<CoursesPage />} />
           <Route path="/courses/:slug" element={<CourseDetailPage />} />
         </Route>
+        <Route path="/academy/:programId" element={<ProgramPage/>}/>
+        <Route path="/academy/:programId/courses/:courseId" element={<CoursePage/>}/>
+        <Route path="/academy/:programId/courses/:courseId/exam" element={<ExamPage/>}/>
+        <Route path="/academy/:programId/certificate" element={<CertificatePage/>}/>
         <Route path="/sign-in" element={<AuthPage mode="sign-in" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route path="/forgot-password" element={<AuthPage mode="recovery" />} />
