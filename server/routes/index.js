@@ -17,7 +17,7 @@ const {
   postParams,
   paginationQuerySchema,
 } = require('../validators/common.validators')
-const {registerSchema, loginSchema, googleLoginSchema} = require('../validators/auth.validators')
+const {registerSchema, loginSchema, googleLoginSchema, firebaseSessionSchema} = require('../validators/auth.validators')
 const {
   careerSchema,
   careerUpdateSchema,
@@ -91,6 +91,7 @@ router.get('/auth/csrf', auth.issueCsrfToken)
 router.post('/auth/register', authLimiter, validate(registerSchema), auth.register)
 router.post('/auth/login', authLimiter, validate(loginSchema), auth.login)
 router.post('/auth/google', authLimiter, validate(googleLoginSchema), auth.googleLogin)
+router.post('/auth/firebase', authLimiter, validate(firebaseSessionSchema), auth.firebaseSession)
 router.post('/auth/logout', auth.logout)
 router.get('/auth/me', requireAuth, auth.getCurrentUser)
 

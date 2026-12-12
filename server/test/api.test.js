@@ -10,7 +10,7 @@ const request = require('supertest')
 const mongoose = require('mongoose')
 const app = require('../app')
 const {courseSchema} = require('../validators/resource.validators')
-const {registerSchema} = require('../validators/auth.validators')
+const {registerSchema, firebaseSessionSchema} = require('../validators/auth.validators')
 const {userProfileSchema} = require('../validators/user.validators')
 
 test('health endpoint reports API and database state without exposing configuration', async () => {
@@ -128,9 +128,33 @@ test('trackable lessons require content and accept only safe resource URLs', () 
   }).success, false)
 })
 
+const User = require('../models/User')
+
 test('password byte limits and profile URL protocols are validated', () => {
   const registration = {name: 'Student', email: 'student@example.com', password: '😀'.repeat(20)}
   assert.equal(registerSchema.safeParse(registration).success, false)
   assert.equal(userProfileSchema.safeParse({avatar: 'javascript:alert(1)'}).success, false)
   assert.equal(userProfileSchema.safeParse({linkedinProfile: 'not-a-url'}).success, false)
+  assert.equal(userProfileSchema.safeParse({githubProfile: 'https://www.github.com/skillbridge'}).success, true)
+  assert.equal(userProfileSchema.safeParse({githubProfile: '', linkedinProfile: ''}).success, true)
+})
+
+test('Firebase sessions accept a validated registration name', () => {
+  assert.equal(firebaseSessionSchema.safeParse({idToken: 'a'.repeat(20)}).success, true)
+  assert.equal(firebaseSessionSchema.safeParse({idToken: 'a'.repeat(20), name: 'New Student'}).success, true)
+  assert.equal(firebaseSessionSchema.safeParse({idToken: 'a'.repeat(20), name: 'x'}).success, false)
+  assert.equal(firebaseSessionSchema.safeParse({idToken: 'a'.repeat(20), role: 'admin'}).success, false)
+})
+
+test('user serialization exposes id without leaking tokenVersion or password', () => {
+  const user = new User({
+    name: 'Student',
+    email: 'student@example.com',
+    password: 'a-safe-password',
+  })
+  const json = user.toJSON()
+  assert.equal(typeof json.id, 'string')
+  assert.equal(json.id, String(user._id))
+  assert.equal('tokenVersion' in json, false)
+  assert.equal('password' in json, false)
 })

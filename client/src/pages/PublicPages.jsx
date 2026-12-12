@@ -1,5 +1,5 @@
 import {Link} from 'react-router-dom'
-import {careerPaths} from '../data/previewContent'
+import {learningPathCatalog} from '../data/learningPathCatalog'
 
 export function AboutPage() {
   return (
@@ -31,7 +31,7 @@ export function HelpCenterPage() {
       <h1>Answers for your learning journey.</h1>
       <p className="sb-public-lead">A quick guide to your account, courses, and learning tools.</p>
       <div className="sb-help-grid">{helpTopics.map((topic) => <article className="sb-public-help-card" key={topic.title}><span className="sb-card-category">SKILLBRIDGE GUIDE</span><h2>{topic.title}</h2><p>{topic.body}</p><div>{topic.links.map((link) => <Link to={link.to} key={link.to}>{link.text} <span aria-hidden="true">→</span></Link>)}</div></article>)}</div>
-      <div className="sb-public-path-preview"><div><p className="sb-eyebrow">POPULAR PATHS</p><h2>Not sure where to begin?</h2></div><div>{careerPaths.slice(0, 3).map((path) => <Link key={path.slug} to={`/careers/${path.slug}`}>{path.title}<span aria-hidden="true">→</span></Link>)}</div></div>
+      <div className="sb-public-path-preview"><div><p className="sb-eyebrow">POPULAR PATHS</p><h2>Not sure where to begin?</h2></div><div>{learningPathCatalog.slice(0, 3).map((path) => <Link key={path.slug} to={`/careers/${path.slug}`}>{path.title}<span aria-hidden="true">→</span></Link>)}</div></div>
     </div>
   )
 }

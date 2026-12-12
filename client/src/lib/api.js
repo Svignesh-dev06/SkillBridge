@@ -56,7 +56,7 @@ export function resetCsrfToken() {
 }
 
 export function getApiErrorMessage(error) {
-  return error.response?.data?.message || 'The request could not be completed. Please try again.'
+  return error.response?.data?.message || error.message || 'The request could not be completed. Please try again.'
 }
 
 export const authApi = {
@@ -74,6 +74,10 @@ export const authApi = {
   },
   async signInWithGoogle(credential) {
     const response = await api.post('/auth/google', {credential})
+    return response.data.data.user
+  },
+  async createFirebaseSession(idToken, name) {
+    const response = await api.post('/auth/firebase', {idToken, ...(name ? {name} : {})})
     return response.data.data.user
   },
   async signOut() {

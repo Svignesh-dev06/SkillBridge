@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useState} from 'react'
 import {AuthContext} from './auth-context'
 import {authApi, getApiErrorMessage} from '../lib/api'
+import {firebaseConfigured, firebaseGoogleSignIn, firebaseRegister, firebaseSignIn} from '../lib/firebaseAuth'
 
 export function AuthProvider({children}) {
   const [user, setUser] = useState(null)
@@ -49,21 +50,41 @@ export function AuthProvider({children}) {
 
   const register = useCallback(async (credentials) => {
     setError('')
-    const registeredUser = await authApi.register(credentials)
+    let registeredUser
+    if (firebaseConfigured) {
+      const firebaseUser = await firebaseRegister(credentials)
+      registeredUser = await authApi.createFirebaseSession(firebaseUser.idToken, credentials.name)
+    } else {
+      registeredUser = await authApi.register(credentials)
+    }
     setUser(registeredUser)
     return registeredUser
   }, [])
 
   const signIn = useCallback(async (credentials) => {
     setError('')
-    const signedInUser = await authApi.signIn(credentials)
+    let signedInUser
+    if (firebaseConfigured) {
+      try {
+        const firebaseUser = await firebaseSignIn(credentials)
+        signedInUser = await authApi.createFirebaseSession(firebaseUser.idToken)
+      } catch (requestError) {
+        if (requestError.code !== 'EMAIL_NOT_FOUND') throw requestError
+        // Allow accounts created before Firebase was enabled to migrate through their existing password.
+        signedInUser = await authApi.signIn(credentials)
+      }
+    } else {
+      signedInUser = await authApi.signIn(credentials)
+    }
     setUser(signedInUser)
     return signedInUser
   }, [])
 
   const signInWithGoogle = useCallback(async (credential) => {
     setError('')
-    const signedInUser = await authApi.signInWithGoogle(credential)
+    if (!firebaseConfigured) throw new Error('Set the Firebase project configuration before using Google sign-in.')
+    const firebaseUser = await firebaseGoogleSignIn(credential)
+    const signedInUser = await authApi.createFirebaseSession(firebaseUser.idToken)
     setUser(signedInUser)
     return signedInUser
   }, [])

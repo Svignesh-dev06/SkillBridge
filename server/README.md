@@ -5,7 +5,7 @@ The backend is a versioned Express REST API backed by MongoDB and Mongoose. It o
 ## Run locally
 
 1. Copy `.env.example` to `.env` and set `MONGODB_URI` and a private, randomly generated `JWT_SECRET` of at least 32 characters. Local development uses the isolated `skillbridge_test` database by default (`MONGODB_DB_NAME`); production should use the separate `skillbridge` database. The configured name overrides any database path in `MONGODB_URI`.
-2. Set `CLIENT_URL` to the frontend origin. Google sign-in additionally needs the matching `GOOGLE_CLIENT_ID`.
+2. Set `CLIENT_URL` to the frontend origin. Firebase sign-in additionally needs the matching `FIREBASE_PROJECT_ID`. Enable Email/Password and Google providers in Firebase Authentication.
 3. Install packages and start the API from this directory:
 
    ```sh
@@ -23,7 +23,7 @@ Use `npm test` for the HTTP validation tests. Tests provide local-only fallback 
 
 ## Authentication and request security
 
-- Register, login, and Google sign-in set an `HttpOnly` JWT cookie. The cookie is verified against the current user record on every authenticated request.
+- Register, login, and Google sign-in use Firebase Authentication when the client and server Firebase settings are configured. The API verifies Firebase identity through Firebase Identity Toolkit, stores the Firebase UID alongside the platform account, then issues an `HttpOnly` platform JWT cookie. The cookie is verified against the current user record on every authenticated request. Existing email/password accounts can still sign in through the legacy login during migration.
 - Before any state-changing request, call `GET /auth/csrf`; send the returned `data.csrfToken` in the `X-CSRF-Token` header. Keep the cookie sent by the browser as well.
 - Browsers must send requests with credentials enabled. CORS allows only `CLIENT_URL`.
 - Production requires an HTTPS `CLIENT_URL`; `COOKIE_SECURE` is enabled automatically. `COOKIE_SAME_SITE=none` requires `COOKIE_SECURE=true`.

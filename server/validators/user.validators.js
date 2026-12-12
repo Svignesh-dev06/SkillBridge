@@ -31,8 +31,14 @@ const userProfileSchema = z.object({
     startYear: z.number().int().min(1950).max(2100).optional(),
     endYear: z.number().int().min(1950).max(2100).optional(),
   }).strict().optional(),
-  githubProfile: httpUrl.refine((value) => hasHostname(value, ['github.com']), 'Enter a GitHub profile URL.').optional(),
-  linkedinProfile: httpUrl.refine((value) => hasHostname(value, ['linkedin.com', 'www.linkedin.com']), 'Enter a LinkedIn profile URL.').optional(),
+  githubProfile: z.union([
+    z.literal(''),
+    httpUrl.refine((value) => hasHostname(value, ['github.com', 'www.github.com']), 'Enter a GitHub profile URL.'),
+  ]).optional(),
+  linkedinProfile: z.union([
+    z.literal(''),
+    httpUrl.refine((value) => hasHostname(value, ['linkedin.com', 'www.linkedin.com']), 'Enter a LinkedIn profile URL.'),
+  ]).optional(),
 }).strict().refine((profile) => Object.keys(profile).length > 0, 'At least one profile field must be provided.')
 
 const passwordUpdateSchema = z.object({

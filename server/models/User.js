@@ -24,11 +24,12 @@ const userSchema = new mongoose.Schema({
     type: String,
     select: false,
     required() {
-      return !this.googleId
+      return !this.googleId && !this.firebaseUid
     },
     minlength: 8,
   },
   googleId: {type: String, select: false, unique: true, sparse: true},
+  firebaseUid: {type: String, select: false, unique: true, sparse: true},
   avatar: {type: String, trim: true, maxlength: 2048},
   bio: {type: String, trim: true, maxlength: 500, default: ''},
   role: {type: String, enum: ['student', 'admin'], default: 'student', required: true},
@@ -45,16 +46,22 @@ const userSchema = new mongoose.Schema({
   timestamps: true,
   toJSON: {
     transform(_doc, ret) {
+      ret.id = ret._id?.toString()
       delete ret.password
       delete ret.googleId
+      delete ret.firebaseUid
+      delete ret.tokenVersion
       delete ret.__v
       return ret
     },
   },
   toObject: {
     transform(_doc, ret) {
+      ret.id = ret._id?.toString()
       delete ret.password
       delete ret.googleId
+      delete ret.firebaseUid
+      delete ret.tokenVersion
       delete ret.__v
       return ret
     },

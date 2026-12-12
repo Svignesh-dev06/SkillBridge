@@ -21,6 +21,8 @@ jobs:
     env:
       VITE_API_URL: ${{ vars.VITE_API_URL || 'https://skillbridge-api.onrender.com/api/v1' }}
       VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
       VITE_BASE_PATH: /SkillBridge/
     steps:
       - name: Checkout repository

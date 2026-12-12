@@ -12,6 +12,7 @@ const clientUrlValue = process.env.CLIENT_URL || (nodeEnv === 'development' ? 'h
 const cookieSameSite = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase()
 const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '15m'
 const cookieSecure = nodeEnv === 'production' || process.env.COOKIE_SECURE === 'true'
+const firebaseProjectId = process.env.FIREBASE_PROJECT_ID || ''
 
 const missing = []
 if (!mongodbUri) missing.push('MONGODB_URI')
@@ -75,6 +76,7 @@ const config = Object.freeze({
   authCookieName: 'skillbridge_access',
   csrfCookieName: 'skillbridge_csrf',
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  firebaseProjectId,
 })
 
 module.exports = config

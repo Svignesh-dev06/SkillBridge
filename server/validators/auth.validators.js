@@ -23,4 +23,9 @@ const googleLoginSchema = z.object({
   credential: z.string().min(20).max(10000),
 }).strict()
 
-module.exports = {registerSchema, loginSchema, googleLoginSchema, passwordSchema}
+const firebaseSessionSchema = z.object({
+  idToken: z.string().min(20).max(10000),
+  name: z.string().trim().min(2).max(80).optional(),
+}).strict()
+
+module.exports = {registerSchema, loginSchema, googleLoginSchema, firebaseSessionSchema, passwordSchema}
